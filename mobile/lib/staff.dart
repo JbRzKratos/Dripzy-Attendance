@@ -4,7 +4,7 @@ import 'dart:math';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:network_info_plus/network_info_plus.dart';
@@ -27,6 +27,13 @@ void main() => runApp(
 
 const blocked =
     'Please connect to the authorized DRIPZY Wi-Fi network to access the staff application.';
+const int kStaffBuild = 2;
+const Duration kStaffPauseGrace = Duration(seconds: 60);
+const String kUpdateCheckUrl = String.fromEnvironment(
+  'UPDATE_CHECK_URL',
+  defaultValue:
+      'https://dripzy-workforce.dripzy-attendance.workers.dev/app-version.json',
+);
 String date(int n) => DateTime.now()
     .toUtc()
     .add(Duration(days: n, minutes: 330))
@@ -67,6 +74,8 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
   int tab = 0, epoch = 0;
   Json? data;
   String token = '', message = '', kind = 'Week off';
+  String updateVersion = '', updateUrl = '', updateNotes = '';
+  DateTime? _pausedAt;
   @override
   void initState() {
     super.initState();
@@ -75,11 +84,52 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       if (!v.contains(ConnectivityResult.wifi)) lock();
     });
     timer = Timer.periodic(const Duration(seconds: 4), (_) => check());
+    _checkForUpdate();
+  }
+
+  Future<void> _checkForUpdate() async {
+    final uri = Uri.tryParse(kUpdateCheckUrl);
+    if (uri == null || uri.scheme != 'https') return;
+    try {
+      final res = await http.get(uri).timeout(const Duration(seconds: 6));
+      if (res.statusCode != 200) return;
+      final body = jsonDecode(res.body) as Json;
+      final info = body['staff'] as Json?;
+      if (info == null) return;
+      final remoteBuild = (info['build'] as num?)?.toInt() ?? 0;
+      final url = (info['downloadUrl'] as String? ?? '').trim();
+      final urlUri = Uri.tryParse(url);
+      if (remoteBuild > kStaffBuild &&
+          urlUri != null &&
+          urlUri.scheme == 'https' &&
+          mounted) {
+        setState(() {
+          updateVersion = (info['version'] as String? ?? 'new').trim();
+          updateUrl = url;
+          updateNotes = (info['notes'] as String? ?? '').trim();
+        });
+      }
+    } catch (_) {
+      // Update check is strictly best-effort and never blocks staff access.
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.paused) lock();
+    if (s == AppLifecycleState.paused) {
+      _pausedAt ??= DateTime.now();
+    } else if (s == AppLifecycleState.resumed) {
+      final away = _pausedAt == null
+          ? Duration.zero
+          : DateTime.now().difference(_pausedAt!);
+      _pausedAt = null;
+      if (away >= kStaffPauseGrace) {
+        lock();
+      } else if (verified) {
+        // Re-check authorized Wi-Fi immediately on quick resume without wiping forms.
+        check();
+      }
+    }
   }
 
   @override
@@ -366,6 +416,35 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       child: ListView(
         padding: const EdgeInsets.all(22),
         children: [
+          if (updateUrl.isNotEmpty)
+            Card(
+              color: const Color(0xfffff2d8),
+              child: ListTile(
+                leading: const Icon(
+                  Icons.system_update,
+                  color: Color(0xff8c5509),
+                ),
+                title: Text(
+                  'Update available (v$updateVersion)',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  updateNotes.isEmpty
+                      ? 'Tap Copy to open the new Dripzy Staff APK link in your browser.'
+                      : updateNotes,
+                ),
+                trailing: TextButton(
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: updateUrl));
+                    setState(
+                      () => message =
+                          'Update link copied! Paste it in your browser to download.',
+                    );
+                  },
+                  child: const Text('Copy'),
+                ),
+              ),
+            ),
           if (busy) const LinearProgressIndicator(),
           if (message.isNotEmpty)
             Padding(padding: const EdgeInsets.all(8), child: Text(message)),

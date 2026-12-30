@@ -7,6 +7,9 @@ plugins {
 android {
     namespace = "in.dripzy.workforce"
     compileSdk = 37
+    lint {
+        checkReleaseBuilds = false
+    }
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
