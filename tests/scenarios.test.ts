@@ -333,7 +333,7 @@ test("branch and attendance scenarios", async (t) => {
       const { token } = await login(current.activation);
       const real = Date.now;
       try {
-        Date.now = () => real() + 16 * 60000;
+        Date.now = () => real() + 31 * 24 * 60 * 60000;
         await assert.rejects(
           work({ op: "snapshot", device, token }, ip),
           /expired/,

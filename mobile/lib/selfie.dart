@@ -49,7 +49,7 @@ class _SelfieState extends State<Selfie> {
   CameraController? camera;
   bool ready = false, busy = false, baseline = false;
   int attempts = 0;
-  String message = 'Step 1 of 2: Look straight and tap below.';
+  String message = 'Center your face in the oval & look straight.';
   @override
   void initState() {
     super.initState();
@@ -72,7 +72,8 @@ class _SelfieState extends State<Selfie> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => message = 'Front camera unavailable. Check camera permission or request manual review.',
+          () => message =
+              'Front camera unavailable. Check camera permission or request manual review.',
         );
       }
     }
@@ -116,8 +117,8 @@ class _SelfieState extends State<Selfie> {
         baseline = true;
         attempts = 0;
         message = widget.challenge == 'Smile'
-            ? 'Step 2 of 2: Smile naturally and tap the button.'
-            : 'Step 2 of 2: Turn your head slightly left or right and tap the button.';
+            ? 'Now smile naturally and tap Capture!'
+            : 'Now turn your head slightly and tap Capture!';
       } else {
         if (!meetsChallenge(
           widget.challenge,
@@ -148,43 +149,133 @@ class _SelfieState extends State<Selfie> {
     }
   }
 
+  Widget _stepPill(String label, bool active, bool done) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: done
+          ? const Color(0xff0f8f63)
+          : active
+          ? const Color(0xffefb243)
+          : const Color(0xff2c2419),
+      borderRadius: BorderRadius.circular(99),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: active && !done ? const Color(0xff181410) : Colors.white,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Live attendance photo')),
+    backgroundColor: const Color(0xff181410),
+    appBar: AppBar(
+      backgroundColor: const Color(0xff181410),
+      foregroundColor: Colors.white,
+      title: const Text('Live attendance selfie'),
+    ),
     body: SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         child: Column(
           children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _stepPill('1 · Look straight', !baseline, baseline),
+                const SizedBox(width: 8),
+                _stepPill(
+                  widget.challenge == 'Smile' ? '2 · Smile' : '2 · Turn head',
+                  baseline,
+                  false,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             Expanded(
-              child: ready
-                  ? Center(child: CameraPreview(camera!))
-                  : const Icon(Icons.camera_front, size: 72),
-            ),
-            Text(
-              message,
-              style: const TextStyle(fontSize: 19),
-              textAlign: TextAlign.center,
-            ),
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: Text(
-                'Basic movement check only. Your attendance photo will be saved for review.',
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: ready
+                    ? Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CameraPreview(camera!),
+                          Center(
+                            child: Container(
+                              width: 220,
+                              height: 285,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.all(
+                                  const Radius.elliptical(220, 285),
+                                ),
+                                border: Border.all(
+                                  color: baseline
+                                      ? const Color(0xff20c997)
+                                      : const Color(0xffefb243),
+                                  width: 3.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : const Center(
+                        child: Icon(
+                          Icons.camera_front,
+                          size: 72,
+                          color: Color(0xffefb243),
+                        ),
+                      ),
               ),
             ),
-            FilledButton(
-              onPressed: busy || !ready ? null : snap,
-              child: Text(
-                busy
-                    ? 'Checking…'
-                    : baseline
-                    ? 'Capture attendance photo'
-                    : 'Start movement check',
+            const SizedBox(height: 16),
+            Text(
+              message,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Basic movement check only. Photo is watermarked & saved for review.',
+              style: TextStyle(fontSize: 12, color: Color(0xffb7ab98)),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xffefb243),
+                  foregroundColor: const Color(0xff181410),
+                  minimumSize: const Size.fromHeight(54),
+                ),
+                onPressed: busy || !ready ? null : snap,
+                child: Text(
+                  busy
+                      ? 'Checking…'
+                      : baseline
+                      ? 'Capture attendance photo'
+                      : 'Start movement check',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: Color(0xffd0c7b8)),
+              ),
             ),
           ],
         ),

@@ -162,7 +162,51 @@ export function gateway(backend: Backend, id: string, wifi: string) {
     const user = sessions.get(token);
     if (!user || device !== user.device) throw Error("Session expired");
     const call = (op: string, v: Data) => backend.call(op, v, user.uid, id);
-    if (op === "snapshot" || op === "request") return call(op, p);
+    if (
+      op === "snapshot" ||
+      op === "request" ||
+      op === "cancel_request" ||
+      op === "register_push_token" ||
+      op === "unregister_push_token"
+    )
+      return call(op, p);
+    if (op === "change_password") {
+      limit(ip + "-pw", 6);
+      const { code, currentPassword, newPassword } = p;
+      if (
+        !/^DZ[0-9]+$/.test(String(code ?? "")) ||
+        typeof currentPassword !== "string" ||
+        typeof newPassword !== "string" ||
+        newPassword.length < 10 ||
+        newPassword.length > 128
+      ) {
+        throw Error("New password must be at least 10 characters");
+      }
+      const account = await backend.account(id, "login", code, null, null);
+      if (account.uid !== user.uid) throw Error("Access denied");
+      const [salt, hash] = String(account.hash).split(".");
+      if (
+        !timingSafeEqual(
+          (await derive(currentPassword, salt, 64)) as Buffer,
+          Buffer.from(hash, "hex"),
+        )
+      ) {
+        throw Error("Current password is incorrect");
+      }
+      const newSalt = random();
+      const newKey = (await derive(newPassword, newSalt, 64)) as Buffer;
+      await backend.account(
+        id,
+        "change_password",
+        code,
+        null,
+        newSalt + "." + newKey.toString("hex"),
+      );
+      const rotated = random();
+      sessions.delete(token);
+      sessions.set(rotated, { ...user, expires: now + 30 * 24 * 60 * 60000 });
+      return { ok: true, token: rotated };
+    }
     if (op === "challenge") {
       const ctx = await call("context", {});
       if (ctx.kind !== p.kind) throw Error("Next action is check " + ctx.kind);

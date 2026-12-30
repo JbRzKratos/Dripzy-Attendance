@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, rootBundle;
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -12,16 +13,67 @@ import 'package:network_info_plus/network_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'payslip_pdf.dart';
+import 'push_service.dart';
 import 'selfie.dart';
+
+const Color kEspresso = Color(0xff181410);
+const Color kEspresso2 = Color(0xff251c13);
+const Color kGold = Color(0xffefb243);
+const Color kGoldDeep = Color(0xff8c5509);
+const Color kGoldSoft = Color(0xfffff2d6);
+const Color kCream = Color(0xfff7f3eb);
+const Color kMint = Color(0xff0f8f63);
+const Color kMintSoft = Color(0xffe0f6ed);
+const Color kRose = Color(0xffc93b2e);
+const Color kRoseSoft = Color(0xffffece8);
+const Color kMuted = Color(0xff6f6557);
 
 void main() => runApp(
   MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xffb57512)),
-      scaffoldBackgroundColor: const Color(0xfffaf8f4),
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: kGold,
+        primary: kGold,
+        surface: const Color(0xfffffdf9),
+      ),
+      scaffoldBackgroundColor: kCream,
+      cardTheme: CardThemeData(
+        color: const Color(0xfffffdf9),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xffe9e1d2)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: kEspresso,
+        indicatorColor: const Color(0x38efb243),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? const Color(0xffffc85f)
+                : const Color(0xffbcae98),
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 11,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? const Color(0xffffc85f)
+                : const Color(0xffbcae98),
+          ),
+        ),
+      ),
     ),
     home: const Staff(),
   ),
@@ -29,21 +81,36 @@ void main() => runApp(
 
 const blocked =
     'Please connect to the authorized DRIPZY Wi-Fi network to access the staff application.';
-const int kStaffBuild = 5;
+const int kStaffBuild = 7;
 const String _kDeviceKey = 'dripzy_staff_device';
 const String _kTokenKey = 'dripzy_staff_token';
 const String _kCodeKey = 'dripzy_staff_code';
+const String _kSeenNoticeKey = 'dripzy_staff_last_notice';
 const String kUpdateCheckUrl = String.fromEnvironment(
   'UPDATE_CHECK_URL',
   defaultValue:
       'https://dripzy-workforce.dripzy-attendance.workers.dev/app-version.json',
 );
+
 String date(int n) => DateTime.now()
     .toUtc()
     .add(Duration(days: n, minutes: 330))
     .toIso8601String()
     .substring(0, 10);
+
 String money(num n) => '₹${(n / 100).toStringAsFixed(2)}';
+
+String fmtIstTime(dynamic iso) {
+  if (iso == null) return '—';
+  final dt = DateTime.tryParse(iso.toString());
+  if (dt == null) return '—';
+  final ist = dt.toUtc().add(const Duration(minutes: 330));
+  final h = ist.hour % 12 == 0 ? 12 : ist.hour % 12;
+  final m = ist.minute.toString().padLeft(2, '0');
+  final ap = ist.hour >= 12 ? 'PM' : 'AM';
+  return '$h:$m $ap';
+}
+
 typedef Json = Map<String, dynamic>;
 
 class Staff extends StatefulWidget {
@@ -68,6 +135,11 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       start = TextEditingController(text: date(0)),
       end = TextEditingController(text: date(0));
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final FlutterLocalNotificationsPlugin _notifs =
+      FlutterLocalNotificationsPlugin();
+  int _lastNoticeId = 0;
+  bool _notifsReady = false;
+
   String device = base64Url.encode(
     List.generate(24, (_) => Random.secure().nextInt(256)),
   );
@@ -80,6 +152,7 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
   Json? data;
   String token = '', message = '', kind = 'Week off';
   String updateVersion = '', updateUrl = '', updateNotes = '';
+
   @override
   void initState() {
     super.initState();
@@ -87,9 +160,63 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     sub = Connectivity().onConnectivityChanged.listen((v) {
       if (!v.contains(ConnectivityResult.wifi)) lock();
     });
-    timer = Timer.periodic(const Duration(seconds: 4), (_) => check());
+    timer = Timer.periodic(const Duration(seconds: 6), (_) => check());
+    _initNotifications();
     _checkForUpdate();
     _restoreSession();
+  }
+
+  Future<void> _initNotifications() async {
+    try {
+      const settings = InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      );
+      await _notifs.initialize(settings: settings);
+      final saved = await _storage.read(key: _kSeenNoticeKey);
+      _lastNoticeId = int.tryParse(saved ?? '') ?? 0;
+      _notifsReady = true;
+    } catch (_) {
+      // Notifications are strictly best-effort and never block attendance.
+    }
+  }
+
+  Future<void> _notifyNewNotices(List notices) async {
+    if (!_notifsReady || notices.isEmpty) return;
+    int maxId = _lastNoticeId;
+    final fresh = <Json>[];
+    for (final raw in notices) {
+      final n = raw as Json;
+      final id = (n['id'] as num?)?.toInt() ?? 0;
+      if (id > _lastNoticeId) {
+        if (_lastNoticeId > 0) fresh.add(n);
+        if (id > maxId) maxId = id;
+      }
+    }
+    if (maxId > _lastNoticeId) {
+      _lastNoticeId = maxId;
+      try {
+        await _storage.write(key: _kSeenNoticeKey, value: '$maxId');
+      } catch (_) {}
+    }
+    for (final n in fresh.take(3)) {
+      try {
+        await _notifs.show(
+          id: (n['id'] as num?)?.toInt() ?? 0,
+          title: 'DRIPZY Staff',
+          body: n['body'].toString(),
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'dripzy_alerts',
+              'DRIPZY Alerts',
+              channelDescription: 'Shift, leave, and payslip notifications',
+              importance: Importance.high,
+              priority: Priority.high,
+              color: kGold,
+            ),
+          ),
+        );
+      } catch (_) {}
+    }
   }
 
   Future<void> _restoreSession() async {
@@ -107,7 +234,6 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       final savedToken = await _storage.read(key: _kTokenKey);
       if (savedToken != null && savedToken.isNotEmpty) {
         token = savedToken;
-        // Auto-unlock only if currently on authorized DRIPZY Wi-Fi.
         if (await Permission.locationWhenInUse.isGranted && await network()) {
           final ping = await send('ping');
           if (ping['wifi'] == wifi.text && mounted) {
@@ -116,9 +242,7 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
           }
         }
       }
-    } catch (_) {
-      // Never block launch on storage/network errors; user can verify manually.
-    }
+    } catch (_) {}
   }
 
   Future<void> _saveSession(String newToken, String staffCode) async {
@@ -142,7 +266,7 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     lock(clearToken: true);
   }
 
-  Future<void> _checkForUpdate() async {
+  Future<void> _checkForUpdate({bool manual = false}) async {
     final uri = Uri.tryParse(kUpdateCheckUrl);
     if (uri == null || uri.scheme != 'https') return;
     try {
@@ -163,16 +287,19 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
           updateUrl = url;
           updateNotes = (info['notes'] as String? ?? '').trim();
         });
+      } else if (manual && mounted) {
+        setState(() => message = 'Dripzy Staff is up to date.');
       }
     } catch (_) {
-      // Update check is strictly best-effort and never blocks staff access.
+      if (manual && mounted) {
+        setState(() => message = 'Unable to check updates right now.');
+      }
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) {
-      // Keep saved login token; simply re-verify authorized DRIPZY Wi-Fi.
       if (verified) {
         check();
       } else if (token.isNotEmpty) {
@@ -243,9 +370,7 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       ctx.setTrustedCertificatesBytes(certBytes.buffer.asUint8List());
       _client = IOClient(HttpClient(context: ctx));
       return _client!;
-    } catch (_) {
-      // Fall through to default strict system CA client.
-    }
+    } catch (_) {}
     _client = http.Client();
     return _client!;
   }
@@ -300,9 +425,40 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     }
   }
 
+  bool _fcmRegistered = false;
+
+  Future<void> _syncPushToken() async {
+    if (_fcmRegistered || token.isEmpty) return;
+    try {
+      final fcmToken = await initDripzyPush(
+        onTokenRefresh: (nextToken) async {
+          if (token.isNotEmpty) {
+            try {
+              await send('register_push_token', {
+                'token': nextToken,
+                'platform': 'android',
+              });
+            } catch (_) {}
+          }
+        },
+      );
+      if (fcmToken != null && fcmToken.length >= 20 && token.isNotEmpty) {
+        await send('register_push_token', {
+          'token': fcmToken,
+          'platform': 'android',
+        });
+        _fcmRegistered = true;
+      }
+    } catch (_) {}
+  }
+
   Future<void> refresh() async {
     final value = await send('snapshot', {'day': date(-31), 'until': date(31)});
-    if (mounted) setState(() => data = value);
+    if (mounted) {
+      setState(() => data = value);
+      await _notifyNewNotices((value['notices'] as List?) ?? []);
+      unawaited(_syncPushToken());
+    }
   }
 
   Future<void> run(Future<void> Function() work) async {
@@ -328,6 +484,170 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _downloadPayslip(Json p) async {
+    final db = data!;
+    final e = db['employees'][0] as Json;
+    final branch = db['branch'] as Json;
+    final details = (p['details'] as Json?) ?? {};
+    final startStr = p['start'].toString();
+    final endStr = (p['end'] ?? startStr).toString();
+    final startDt = DateTime.tryParse(startStr);
+    final endDt = DateTime.tryParse(endStr);
+    final cycleDays = startDt != null && endDt != null
+        ? endDt.difference(startDt).inDays + 1
+        : null;
+    final empDays = (db['days'] as List)
+        .where(
+          (d) =>
+              d['day'].toString().compareTo(startStr) >= 0 &&
+              d['day'].toString().compareTo(endStr) <= 0,
+        )
+        .toList();
+    final outstandingAdv = (db['advances'] as List).fold<num>(
+      0,
+      (sum, a) => sum + ((a['outstanding'] as num?) ?? 0),
+    );
+    final bytes = await buildOfficialDripzyPayslipPdf(
+      OfficialPayslipData(
+        employeeName: e['name'].toString(),
+        code: e['code'].toString(),
+        position: (e['position'] ?? 'Staff').toString(),
+        joined: (e['joined'] ?? '').toString(),
+        basis: (e['salary']?['basis'] ?? 'Monthly').toString(),
+        branch: (branch['name'] ?? 'Dripzy_Kitchen').toString(),
+        address: (branch['address'] ?? 'Tiruvallur, Tamil Nadu, India')
+            .toString(),
+        periodStart: startStr,
+        periodEnd: endStr,
+        stage: (p['stage'] ?? 'Draft').toString(),
+        cycleDays: cycleDays,
+        scheduled: empDays.isEmpty
+            ? null
+            : empDays.where((d) => d['off_kind'] == null).length,
+        present: empDays.isEmpty
+            ? null
+            : empDays
+                .where(
+                  (d) => RegExp(r'Present|Late|Early|Manual')
+                      .hasMatch(d['status'].toString()),
+                )
+                .length,
+        weekOff: empDays.isEmpty
+            ? null
+            : empDays.where((d) => d['off_kind'] == 'Week off').length,
+        leave: empDays.isEmpty
+            ? null
+            : empDays
+                .where((d) => d['status'].toString().contains('leave'))
+                .length,
+        absent: empDays.isEmpty
+            ? null
+            : empDays
+                .where((d) => d['status'].toString().contains('bsen'))
+                .length,
+        contract: (details['contract'] as num?) ??
+            (details['gross'] as num?) ??
+            0,
+        gross: (details['gross'] as num?) ?? 0,
+        allowance: (details['allowance'] as num?) ?? 0,
+        ot: (details['ot'] as num?) ?? 0,
+        bonus: (details['bonus'] as num?) ?? 0,
+        deduction: (details['deduction'] as num?) ?? 0,
+        advance: (details['advance'] as num?) ?? 0,
+        statutory: (details['statutory'] as num?) ?? 0,
+        adjustment: (details['adjustment'] as num?) ?? 0,
+        outstandingAdvance: outstandingAdv,
+        net: (p['net'] as num?) ?? 0,
+      ),
+    );
+    final dir = await getTemporaryDirectory();
+    final fileName = 'DRIPZY-Payslip-${e['code']}-$startStr.pdf';
+    final file = File('${dir.path}/$fileName');
+    await file.writeAsBytes(bytes, flush: true);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'application/pdf', name: fileName)],
+        subject: 'DRIPZY Payslip $startStr',
+        text: 'Official DRIPZY salary payslip for $startStr to $endStr.',
+      ),
+    );
+  }
+
+  Future<void> _showChangePasswordDialog() async {
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final e = data!['employees'][0] as Json;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Change password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: currentCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Current password'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: newCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'New password (min 10 chars)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: confirmCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Confirm new password'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: kGold,
+              foregroundColor: kEspresso,
+            ),
+            onPressed: () async {
+              final cur = currentCtrl.text;
+              final nw = newCtrl.text;
+              final cf = confirmCtrl.text;
+              Navigator.pop(ctx);
+              await run(() async {
+                if (nw.length < 10) throw 'New password must be at least 10 characters.';
+                if (nw != cf) throw 'New passwords do not match.';
+                final res = await send('change_password', {
+                  'code': e['code'].toString(),
+                  'currentPassword': cur,
+                  'newPassword': nw,
+                });
+                if (res['token'] is String) {
+                  await _saveSession(
+                    res['token'] as String,
+                    e['code'].toString(),
+                  );
+                }
+                message = 'Password updated successfully.';
+              });
+            },
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+    currentCtrl.dispose();
+    newCtrl.dispose();
+    confirmCtrl.dispose();
+  }
+
   Future<void> punch(String action) async {
     final ticket = await send('challenge', {'kind': action});
     if (!mounted) return;
@@ -342,9 +662,33 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     message = 'Attendance recorded.';
   }
 
+  Widget _badge(String text, {Color bg = kGoldSoft, Color fg = kGoldDeep}) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+        ),
+      );
+
+  Widget _statusBadge(String status) {
+    if (RegExp(r'Present|Manual|Approved|Paid|Week off').hasMatch(status)) {
+      return _badge(status, bg: kMintSoft, fg: kMint);
+    }
+    if (RegExp(r'Absent|Rejected|Missing|Provisional|Early|Unpaid')
+        .hasMatch(status)) {
+      return _badge(status, bg: kRoseSoft, fg: kRose);
+    }
+    return _badge(status);
+  }
+
   Widget field(TextEditingController c, String name, {bool secret = false}) =>
       Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.only(bottom: 13),
         child: TextField(
           controller: c,
           obscureText: secret,
@@ -352,23 +696,60 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
           autocorrect: false,
           decoration: InputDecoration(
             labelText: name,
-            border: const OutlineInputBorder(),
+            filled: true,
+            fillColor: const Color(0xfffffdf9),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         ),
       );
-  Widget button(String label, Future<void> Function() fn) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: FilledButton(
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+
+  Widget button(
+    String label,
+    Future<void> Function() fn, {
+    IconData? icon,
+    Color bg = kGold,
+    Color fg = kEspresso,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: bg,
+        foregroundColor: fg,
+        minimumSize: const Size.fromHeight(52),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+      ),
       onPressed: busy ? null : () => run(fn),
-      child: Text(label, style: const TextStyle(fontSize: 17)),
+      icon: Icon(icon ?? Icons.arrow_forward, size: 20),
+      label: Text(
+        label,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
     ),
   );
-  Widget tile(String name, String text) => Card(
-    child: ListTile(title: Text(name), subtitle: Text(text)),
-  );
+
+  Widget tile(String name, String text, {Widget? trailing, IconData? icon}) =>
+      Card(
+        child: ListTile(
+          leading: icon == null
+              ? null
+              : CircleAvatar(
+                  backgroundColor: kGoldSoft,
+                  foregroundColor: kGoldDeep,
+                  child: Icon(icon, size: 20),
+                ),
+          title: Text(
+            name,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          subtitle: Text(text, style: const TextStyle(color: kMuted)),
+          trailing: trailing,
+        ),
+      );
+
   List<Widget> home() {
-    final db = data!, e = db['employees'][0], rows = db['days'] as List;
+    final db = data!, e = db['employees'][0] as Json, rows = db['days'] as List;
     final today = rows.where((r) => r['day'] == db['today']).firstOrNull;
     final now = DateTime.parse(db['now'])
         .toUtc()
@@ -376,33 +757,197 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     final shift = (db['shifts'] as List)
         .where((s) => s['id'] == today?['shift'])
         .firstOrNull;
+    final nameStr = e['name'].toString();
+    final init = nameStr
+        .trim()
+        .split(RegExp(r'\s+'))
+        .take(2)
+        .map((s) => s.isEmpty ? '' : s[0].toUpperCase())
+        .join();
     return [
-      Text(e['name'], style: Theme.of(context).textTheme.headlineMedium),
-      Text(
-        "${e['code']} · ${db['today']} · ${now.toIso8601String().substring(11, 16)} IST",
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [kEspresso, kEspresso2],
+          ),
+          border: Border.all(color: const Color(0x44efb243)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: kGold,
+                  foregroundColor: kEspresso,
+                  child: Text(
+                    init.isEmpty ? 'D' : init,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nameStr,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        "${e['code']} · ${e['position']}",
+                        style: const TextStyle(
+                          color: Color(0xffd6cbb7),
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _badge(
+                  '${now.toIso8601String().substring(11, 16)} IST',
+                  bg: const Color(0x28efb243),
+                  fg: const Color(0xffffc85f),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0x14ffffff),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      today?['shift_name'] ?? 'No shift today',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    shift == null
+                        ? 'Check roster'
+                        : "${shift['starts'].toString().substring(0, 5)} – ${shift['ends'].toString().substring(0, 5)}",
+                    style: const TextStyle(
+                      color: Color(0xffffc85f),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      tile(
-        today?['shift_name'] ?? 'No shift today',
-        shift == null
-            ? 'Check with your manager'
-            : "${shift['starts']} – ${shift['ends']} · ${today['status']}",
+      const SizedBox(height: 12),
+      if (today != null)
+        tile(
+          "Today's Status",
+          "In: ${fmtIstTime(today['arrival'])}  ·  Out: ${fmtIstTime(today['departure'])}",
+          icon: Icons.schedule,
+          trailing: _statusBadge(today['status'].toString()),
+        ),
+      const SizedBox(height: 6),
+      Row(
+        children: [
+          Expanded(
+            child: button(
+              'Check in',
+              () => punch('In'),
+              icon: Icons.login,
+              bg: kMint,
+              fg: Colors.white,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: button(
+              'Check out',
+              () => punch('Out'),
+              icon: Icons.logout,
+              bg: kEspresso,
+              fg: kGold,
+            ),
+          ),
+        ],
       ),
-      button('Check in', () => punch('In')),
-      button('Check out', () => punch('Out')),
+      const Padding(
+        padding: EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          'If a selfie check fails, submit a Verification request under Requests for manual review.',
+          style: TextStyle(fontSize: 12, color: kMuted),
+          textAlign: TextAlign.center,
+        ),
+      ),
+      const Divider(height: 24),
       const Text(
-        'If a camera check fails, submit a verification request for manual review.',
+        'Recent Notifications',
+        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
       ),
-      const Divider(),
-      const Text('Notifications'),
-      for (final n in db['notices'])
-        tile(n['body'], n['created'].toString().substring(0, 10)),
-      tile('Profile', "${e['position']} · ${e['phone']}"),
+      const SizedBox(height: 6),
+      for (final n in (db['notices'] as List).take(8))
+        tile(
+          n['body'].toString(),
+          n['created'].toString().substring(0, 10),
+          icon: Icons.notifications_outlined,
+        ),
+      if ((db['notices'] as List).isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(10),
+          child: Text('No notifications yet.', style: TextStyle(color: kMuted)),
+        ),
+      const SizedBox(height: 10),
+      Card(
+        child: ListTile(
+          leading: const CircleAvatar(
+            backgroundColor: kGoldSoft,
+            foregroundColor: kGoldDeep,
+            child: Icon(Icons.lock_reset, size: 20),
+          ),
+          title: const Text(
+            'Account & Security',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          subtitle: Text(
+            "${e['phone']} · Change your password anytime",
+            style: const TextStyle(color: kMuted),
+          ),
+          trailing: TextButton(
+            onPressed: busy ? null : _showChangePasswordDialog,
+            child: const Text('Change password'),
+          ),
+        ),
+      ),
     ];
   }
 
   List<Widget> request() => [
     DropdownButtonFormField<String>(
       initialValue: kind,
+      decoration: InputDecoration(
+        labelText: 'Request type',
+        filled: true,
+        fillColor: const Color(0xfffffdf9),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      ),
       items: [
         for (final k in [
           'Week off',
@@ -417,7 +962,7 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       ],
       onChanged: (v) => setState(() => kind = v!),
     ),
-    const SizedBox(height: 20),
+    const SizedBox(height: 14),
     field(
       start,
       kind == 'Advance' ? 'First repayment date YYYY-MM-DD' : 'From YYYY-MM-DD',
@@ -446,17 +991,156 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       reason.clear();
       await refresh();
       message = 'Request sent.';
-    }),
+    }, icon: Icons.send),
+    const SizedBox(height: 12),
+    const Text(
+      'My Requests',
+      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+    ),
+    const SizedBox(height: 6),
     for (final r in data!['requests'])
-      tile(r['kind'], " ${r['first_day']} · ${r['status']}"),
+      tile(
+        r['kind'].toString(),
+        "${r['first_day']} · ${r['reason'] ?? ''}",
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _statusBadge(r['status'].toString()),
+            if (r['status'] == 'Pending') ...[
+              const SizedBox(width: 6),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: kRose),
+                onPressed: busy
+                    ? null
+                    : () => run(() async {
+                        await send('cancel_request', {'id': r['id']});
+                        await refresh();
+                        message = 'Request canceled.';
+                      }),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ],
+        ),
+      ),
   ];
+
+  List<Widget> salaryTab() {
+    final e = data!['employees'][0] as Json;
+    final payrollList = (data!['payroll'] as List)
+        .where((p) => p['stage'] == 'Approved' || p['stage'] == 'Paid')
+        .toList();
+    final ledgerList = (data!['ledger'] as List?) ?? [];
+    return [
+      if (e['salary'] != null)
+        tile(
+          'Contract rate (${e['salary']['basis']})',
+          money(e['salary']['base']),
+          icon: Icons.payments_outlined,
+        ),
+      for (final a in data!['advances'])
+        tile(
+          'Salary Advance',
+          "Principal ${money(a['principal'])} · Outstanding ${money(a['outstanding'])}",
+          icon: Icons.account_balance_wallet_outlined,
+        ),
+      if (ledgerList.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        const Text(
+          'Advance Repayment History',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        ),
+        const SizedBox(height: 6),
+        for (final l in ledgerList)
+          tile(
+            "${l['kind']} · ${money((l['amount'] as num).abs())}",
+            "${l['day']} · ${l['reason']}",
+            icon: Icons.receipt_long_outlined,
+          ),
+      ],
+      const SizedBox(height: 12),
+      const Text(
+        'Official Payslips',
+        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+      ),
+      const SizedBox(height: 6),
+      for (final p in payrollList)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          "${p['start']}",
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _statusBadge(p['stage'].toString()),
+                      ],
+                    ),
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: kGoldSoft,
+                        foregroundColor: kGoldDeep,
+                      ),
+                      onPressed: busy
+                          ? null
+                          : () => run(() => _downloadPayslip(p)),
+                      icon: const Icon(Icons.picture_as_pdf, size: 18),
+                      label: const Text('PDF'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  "Base ${money(p['details']['gross'])} · Ded ${money(p['details']['deduction'])} · Advance ${money(p['details']['advance'])}",
+                  style: const TextStyle(fontSize: 12.5, color: kMuted),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  "Net Payable: ${money(p['net'])}",
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: kEspresso,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      if (payrollList.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'No approved payslips yet. Payslips appear here once approved by the owner.',
+            style: TextStyle(color: kMuted),
+          ),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      backgroundColor: const Color(0xff211e19),
+      backgroundColor: kEspresso,
       foregroundColor: Colors.white,
-      title: Image.asset('assets/wordmark.png', width: 108),
+      title: Image.asset('assets/wordmark.png', width: 112),
       actions: [
+        IconButton(
+          onPressed: () => _checkForUpdate(manual: true),
+          tooltip: 'Check for updates',
+          icon: const Icon(Icons.system_update_alt, size: 21),
+        ),
         if (verified)
           IconButton(
             onPressed: signOut,
@@ -467,26 +1151,27 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     ),
     body: SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(18),
         children: [
           if (updateUrl.isNotEmpty)
             Card(
-              color: const Color(0xfffff2d8),
+              color: kGoldSoft,
               child: ListTile(
-                leading: const Icon(
-                  Icons.system_update,
-                  color: Color(0xff8c5509),
-                ),
+                leading: const Icon(Icons.system_update, color: kGoldDeep),
                 title: Text(
                   'Update available (v$updateVersion)',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 subtitle: Text(
                   updateNotes.isEmpty
-                      ? 'Tap Copy to open the new Dripzy Staff APK link in your browser.'
+                      ? 'Tap Update to download the new Dripzy Staff APK.'
                       : updateNotes,
                 ),
-                trailing: FilledButton.tonal(
+                trailing: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: kGold,
+                    foregroundColor: kEspresso,
+                  ),
                   onPressed: () async {
                     final uri = Uri.tryParse(updateUrl);
                     if (uri != null &&
@@ -509,27 +1194,59 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
                 ),
               ),
             ),
-          if (busy) const LinearProgressIndicator(),
+          if (busy) const LinearProgressIndicator(color: kGold),
           if (message.isNotEmpty)
-            Padding(padding: const EdgeInsets.all(8), child: Text(message)),
-          if (!verified) ...[
-            const SizedBox(height: 40),
-            const Icon(Icons.wifi_lock, size: 64),
-            const SizedBox(height: 20),
-            const Text(
-              blocked,
-              style: TextStyle(fontSize: 19),
-              textAlign: TextAlign.center,
+            Card(
+              color: kGoldSoft,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: kGoldDeep,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
+          if (!verified) ...[
             const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                gradient: const LinearGradient(
+                  colors: [kEspresso, kEspresso2],
+                ),
+              ),
+              child: const Column(
+                children: [
+                  Icon(Icons.wifi_lock, size: 58, color: kGold),
+                  SizedBox(height: 16),
+                  Text(
+                    blocked,
+                    style: TextStyle(
+                      fontSize: 17,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
             if (kDebugMode) ...[
               const Text('Development setup · use only test credentials.'),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               field(wifi, 'Cafe Wi-Fi name'),
               field(endpoint, 'HTTPS gateway URL'),
             ],
             button('Verify connection', () async {
-              if (!await Permission.locationWhenInUse.request().isGranted) throw 'Location permission is required to check the Wi-Fi name.';
+              if (!await Permission.locationWhenInUse.request().isGranted) {
+                throw 'Location permission is required to check the Wi-Fi name.';
+              }
+              await Permission.notification.request();
               final r = await send('ping');
               if (r['wifi'] != wifi.text) throw blocked;
               verified = true;
@@ -540,18 +1257,22 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
                   await _clearStoredToken();
                 }
               }
-            }),
+            }, icon: Icons.wifi),
           ] else ...[
-            const ListTile(
-              leading: Icon(Icons.wifi, color: Colors.green),
-              title: Text('Cafe Wi-Fi verified'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  _badge('Cafe Wi-Fi Verified', bg: kMintSoft, fg: kMint),
+                ],
+              ),
             ),
             if (data == null) ...[
-              field(code, 'Staff ID'),
-              field(password, 'Password', secret: true),
+              field(code, 'Staff ID (e.g. DZ1001)'),
+              field(password, 'Password (min 10 chars)', secret: true),
               field(
                 activation,
-                'Activation code (leave blank after first login)',
+                'Activation code (first login only)',
                 secret: true,
               ),
               button('Sign in', () async {
@@ -564,34 +1285,23 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
                 password.clear();
                 activation.clear();
                 await _saveSession(result['token'] as String, staffCode);
+                await Permission.notification.request();
                 await refresh();
-              }),
+              }, icon: Icons.login),
             ] else if (tab == 0)
               ...home()
             else if (tab == 1) ...[
               for (final r in data!['days'])
                 tile(
                   "${r['day']} · ${r['shift_name']}",
-                  "${r['status']} · ${r['minutes']} min",
+                  "In: ${fmtIstTime(r['arrival'])} · Out: ${fmtIstTime(r['departure'])} · ${r['minutes'] ?? 0} min",
+                  icon: Icons.calendar_today_outlined,
+                  trailing: _statusBadge(r['status'].toString()),
                 ),
             ] else if (tab == 2)
               ...request()
-            else ...[
-              if (data!['employees'][0]['salary'] != null)
-                tile(
-                  'Contract rate',
-                  money(data!['employees'][0]['salary']['base']),
-                ),
-              for (final a in data!['advances'])
-                tile('Advance', "Outstanding ${money(a['outstanding'])}"),
-              for (final p in data!['payroll'])
-                tile(
-                  "${p['start']} · ${p['stage']}",
-                  "Base ${money(p['details']['gross'])} · Attendance deduction ${money(p['details']['deduction'])} · Advance ${money(p['details']['advance'])} · Net ${money(p['net'])}",
-                ),
-              if ((data!['payroll'] as List).isEmpty)
-                const Text('No salary calculations yet.'),
-            ],
+            else
+              ...salaryTab(),
           ],
         ],
       ),

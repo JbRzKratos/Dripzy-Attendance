@@ -26,6 +26,11 @@ export function localGateway({
       throw Error("Unknown photo");
     return ".local/evidence/" + path;
   };
+  const docFile = (path: string) => {
+    if (!/^docs\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.(jpg|png|pdf)$/.test(path))
+      throw Error("Unknown document");
+    return ".local/documents/" + path;
+  };
   const backend: Backend = {
     call,
     account,
@@ -44,12 +49,40 @@ export function localGateway({
         await account(null, "invite", p.code, digest(activation), null, owner);
         return { activation };
       }
+      if (op === "upload_document") {
+        const mime = String(p.mime ?? "");
+        const ext =
+          mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png" : mime === "application/pdf" ? "pdf" : "";
+        if (!ext) throw Error("Invalid document type");
+        const path = `docs/${p.employee}/${crypto.randomUUID()}.${ext}`;
+        const bytes = Buffer.from(String(p.data ?? ""), "base64");
+        if (bytes.length < 16 || bytes.length > 2097152) throw Error("File exceeds 2 MB");
+        const target = docFile(path);
+        await mkdir(dirname(target), { recursive: true });
+        await writeFile(target, bytes, { flag: "wx" });
+        return await call("add_document", {
+          employee: p.employee,
+          kind: p.kind,
+          filename: p.filename,
+          mime,
+          path,
+          bytes: bytes.length,
+        });
+      }
       const result = await call(op, p);
       if (op === "photo" && result?.path)
         return {
           url:
             "data:image/jpeg;base64," +
             (await readFile(file(result.path))).toString("base64"),
+        };
+      if (op === "document_url" && result?.path)
+        return {
+          url:
+            `data:${result.mime};base64,` +
+            (await readFile(docFile(result.path))).toString("base64"),
+          mime: result.mime,
+          filename: result.filename,
         };
       return result;
     },

@@ -49,3 +49,7 @@ deliverables/
 .idea/
 .DS_Store
 Thumbs.db
+
+firebase-debug.log
+mobile/android/app/google-services.json
+*firebase-adminsdk*.json

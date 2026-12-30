@@ -63,7 +63,7 @@ export function start(backend: Backend) {
           .end(
             JSON.stringify({
               error:
-                /^(Invalid credentials|Next action|Challenge expired|Session expired|Use your staff|Slow down|No open scheduled|Complete shift rules|Shift changed)/.test(
+                /^(Invalid credentials|Current password is incorrect|New password must be|Request unavailable|Only pending requests|Invalid push token|Next action|Challenge expired|Session expired|Use your staff|Slow down|No open scheduled|Complete shift rules|Shift changed)/.test(
                   msg,
                 )
                   ? msg

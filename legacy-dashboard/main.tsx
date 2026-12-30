@@ -23,6 +23,10 @@ import {
   ChevronRight,
   ShieldCheck,
   FileText,
+  Flame,
+  Coffee,
+  UserCheck,
+  AlertCircle,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -80,74 +84,131 @@ function Login({ done }: { done: () => void }) {
   const [factor, setFactor] = useState(""),
     [qr, setQR] = useState("");
   return (
-    <div className="login">
-      <img width="174" src="/wordmark.png" alt="Dripzy" />
-      <h2>Owner & manager sign in</h2>
-      {qr && (
-        <>
-          <p>Scan in your authenticator app.</p>
-          <img width="190" src={qr} />
-        </>
-      )}
-      <Form
-        key={factor}
-        fields={
-          factor
-            ? [["code", "Authenticator code"]]
-            : [
-                ["email", "Email", "email"],
-                ["password", "Password", "password"],
-              ]
-        }
-        button={factor ? "Verify" : "Continue"}
-        save={async (p) => {
-          if (!cloud)
-            throw Error(
-              "Configure Supabase for remote access. Use the local launcher for development.",
-            );
-          const auth = cloud.auth;
-          if (factor) {
-            const { error } = await auth.mfa.challengeAndVerify({
-              factorId: factor,
-              code: p.code,
+    <div className="login-shell">
+      <div className="login">
+        <img width="196" src="/wordmark.png" alt="Dripzy" />
+        <div className="login-tag">Drip Into Delicious</div>
+        <h2>Owner &amp; manager sign in</h2>
+        <p className="login-sub">
+          DRIPZY Kitchen · Tiruvallur Workforce Hub
+        </p>
+        {qr && (
+          <>
+            <p>Scan in your authenticator app.</p>
+            <img width="190" src={qr} />
+          </>
+        )}
+        <Form
+          key={factor}
+          fields={
+            factor
+              ? [["code", "Authenticator code"]]
+              : [
+                  ["email", "Email", "email"],
+                  ["password", "Password", "password"],
+                ]
+          }
+          button={factor ? "Verify" : "Continue"}
+          save={async (p) => {
+            if (!cloud)
+              throw Error(
+                "Configure Supabase for remote access. Use the local launcher for development.",
+              );
+            const auth = cloud.auth;
+            if (factor) {
+              const { error } = await auth.mfa.challengeAndVerify({
+                factorId: factor,
+                code: p.code,
+              });
+              if (error) throw error;
+              markMfaVerified();
+              done();
+              return;
+            }
+            const { error } = await auth.signInWithPassword({
+              email: p.email,
+              password: p.password,
             });
             if (error) throw error;
-            markMfaVerified();
-            done();
-            return;
-          }
-          const { error } = await auth.signInWithPassword({
-            email: p.email,
-            password: p.password,
-          });
-          if (error) throw error;
-          const list = await auth.mfa.listFactors();
-          if (list.error) throw list.error;
-          if (list.data.totp.length) {
-            setFactor(list.data.totp[0].id);
-            return;
-          }
-          const enrol = await auth.mfa.enroll({
-            factorType: "totp",
-            friendlyName: "Dripzy " + Date.now(),
-          });
-          if (enrol.error) throw enrol.error;
-          setQR(enrol.data.totp.qr_code);
-          setFactor(enrol.data.id);
-        }}
-      />
+            const list = await auth.mfa.listFactors();
+            if (list.error) throw list.error;
+            if (list.data.totp.length) {
+              setFactor(list.data.totp[0].id);
+              return;
+            }
+            const enrol = await auth.mfa.enroll({
+              factorType: "totp",
+              friendlyName: "Dripzy " + Date.now(),
+            });
+            if (enrol.error) throw enrol.error;
+            setQR(enrol.data.totp.qr_code);
+            setFactor(enrol.data.id);
+          }}
+        />
+      </div>
     </div>
   );
 }
+const avatarPalette = [
+  "#b36f0b",
+  "#0f8f63",
+  "#1864ab",
+  "#c93b2e",
+  "#6b46c1",
+  "#8f4f22",
+];
+const initials = (name: string) =>
+  String(name || "?")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("") || "?";
+const staffBadge = (name: string) => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  const bg = avatarPalette[Math.abs(hash) % avatarPalette.length];
+  return (
+    <span className="staff-cell">
+      <span className="mini-avatar" style={{ background: bg }}>
+        {initials(name)}
+      </span>
+      <b>{name}</b>
+    </span>
+  );
+};
+const isCafeOpenNow = (opens: string, closes: string) => {
+  const ist = new Date().toLocaleTimeString("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const o = opens.slice(0, 5),
+    c = closes.slice(0, 5);
+  return c > o ? ist >= o && ist <= c : ist >= o || ist <= c;
+};
+const greetingIST = () => {
+  const hr = Number(
+    new Date().toLocaleString("en-GB", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      hour12: false,
+    }),
+  );
+  return hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+};
 const badge = (s: string) => (
   <span
     className={
       "badge " +
-      (/Paid|Active|Approved|Present|Manual/.test(s)
+      (/Paid|Active|Approved|Present|Manual|Week off/.test(s)
         ? "good"
-        : /Absent|Rejected|Missing|Inactive|Provisional/.test(s)
+        : /Absent|Rejected|Missing|Inactive|Provisional|Early|Unpaid/.test(s)
           ? "bad"
-          : "")
+          : /Late|Scheduled|Draft|Pending/.test(s)
+            ? ""
+            : "info")
     }
   >
     {s}
@@ -256,6 +317,20 @@ function App() {
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [logged, page, start, end]);
+  useEffect(() => {
+    if (!logged || !db || db.setup) return;
+    const registerFcm = () => {
+      const tok = (window as any).__dripzyFcmToken;
+      if (typeof tok === "string" && tok.length >= 20) {
+        api("register_push_token", { token: tok, platform: "android" }).catch(
+          () => {},
+        );
+      }
+    };
+    registerFcm();
+    window.addEventListener("dripzy-fcm-ready", registerFcm);
+    return () => window.removeEventListener("dripzy-fcm-ready", registerFcm);
+  }, [logged, Boolean(db && !db.setup)]);
   if (checkingSession) return <div className="login">Opening Dripzy…</div>;
   if (!logged) return <Login done={() => login(true)} />;
   if (!db)
@@ -302,12 +377,34 @@ function App() {
     search("");
     status("");
   };
-  const act = (label: string, fn: () => void, primary = false) => (
-    <button className={primary ? "primary" : ""} onClick={fn}>
-      {primary && <Plus size={16} />}
-      {label}
-    </button>
-  );
+  const act = (
+    label: string,
+    fn: () => void,
+    variant: boolean | "primary" | "danger" | "approve" | "ghost" = false,
+  ) => {
+    const cls = variant === true ? "primary" : variant ? variant : "";
+    return (
+      <button className={cls} onClick={fn}>
+        {cls === "primary" && <Plus size={16} />}
+        {label}
+      </button>
+    );
+  };
+  const remove = (label: string, prompt: string, op: string, p: Data) =>
+    act(
+      label,
+      async () => {
+        if (!confirm(prompt)) return;
+        try {
+          await api(op, p);
+          await load();
+          modal(null);
+        } catch (e) {
+          fail((e as Error).message);
+        }
+      },
+      "danger",
+    );
   function open(label: string, body: ReactNode) {
     modal(
       <div className="overlay">
@@ -422,6 +519,94 @@ function App() {
       }),
     );
   }
+  function docsModal(e: Data) {
+    const docs = ((db as any).documents || []).filter(
+      (d: Data) => d.employee === e.id,
+    );
+    open(
+      "Documents · " + e.name,
+      <>
+        <p>Upload profile photo, ID proof, or contract (JPG, PNG, or PDF, max 2 MB).</p>
+        {table(
+          ["Type", "File", "Size", ""],
+          docs.map((d: Data) => [
+            d.kind,
+            d.filename,
+            (Number(d.bytes) / 1024).toFixed(0) + " KB",
+            <div className="inline">
+              {act("View", async () => {
+                try {
+                  const res = await api("document_url", { id: d.id });
+                  open(
+                    d.filename,
+                    res.mime === "application/pdf" ? (
+                      <a href={res.url} download={d.filename}>
+                        Download PDF
+                      </a>
+                    ) : (
+                      <img width="100%" src={res.url} alt={d.filename} />
+                    ),
+                  );
+                } catch (err) {
+                  fail((err as Error).message);
+                }
+              })}
+              {remove("Delete", `Delete document "${d.filename}"?`, "delete_document", {
+                id: d.id,
+              })}
+            </div>,
+          ]),
+          "No documents uploaded yet.",
+        )}
+        <Form
+          fields={[
+            [
+              "kind",
+              "Document type",
+              ["Profile photo", "ID proof", "Contract", "Other"],
+              "Profile photo",
+            ],
+          ]}
+          button="Upload file"
+          save={async (v) => {
+            const input = document.getElementById(
+              "dripzy-doc-file",
+            ) as HTMLInputElement | null;
+            const file = input?.files?.[0];
+            if (!file) throw Error("Choose a JPG, PNG, or PDF file first.");
+            if (file.size > 2097152) throw Error("File must be 2 MB or smaller.");
+            if (!["image/jpeg", "image/png", "application/pdf"].includes(file.type)) {
+              throw Error("Only JPG, PNG, and PDF files are supported.");
+            }
+            const dataUrl = await new Promise<string>((resolve, reject) => {
+              const r = new FileReader();
+              r.onload = () => resolve(String(r.result));
+              r.onerror = () => reject(r.error);
+              r.readAsDataURL(file);
+            });
+            await api("upload_document", {
+              employee: e.id,
+              kind: v.kind,
+              filename: file.name,
+              mime: file.type,
+              data: dataUrl.split(",")[1] || "",
+            });
+            await load();
+            modal(null);
+          }}
+        >
+          <label>
+            File (JPG / PNG / PDF)
+            <input
+              id="dripzy-doc-file"
+              type="file"
+              accept="image/jpeg,image/png,application/pdf"
+            />
+          </label>
+        </Form>
+      </>,
+    );
+  }
   function invite(e: Data) {
     open(
       "Activate " + e.code,
@@ -522,13 +707,21 @@ function App() {
     table(
       ["Employee", "Shift", "In", "Out", "Status", "Actions"],
       list.map((r) => [
-        <b>{r.name}</b>,
+        staffBadge(r.name),
         r.shift_name,
         time(r.arrival),
         time(r.departure),
         badge(r.status),
         <div className="inline">
           {can("correct") && act("Review", () => correction(r))}
+          {can("correct") &&
+            r.override &&
+            remove(
+              "Undo",
+              `Undo the latest manual correction for ${r.name} on ${r.day}? Original punches remain preserved.`,
+              "delete_correction",
+              { employee: r.employee, day: r.day },
+            )}
           {can("photo") &&
             (r.in_photo || r.out_photo) &&
             act("Photos", () => evidence(r))}
@@ -638,31 +831,62 @@ function App() {
           {r.reason} {r.amount && rupees(r.amount)} {r.preference}
         </span>,
         badge(r.status),
-        r.status === "Pending" && can("decide") && (
-          <div className="inline">
-            {act("Approve", () => decide(r))}
-            {act("Reject", () =>
-              edit(
-                "Reject request",
-                "decide",
-                [reason],
-                {},
-                { id: r.id, status: "Rejected" },
-              ),
+        <div className="inline">
+          {r.status === "Pending" && can("decide") && (
+            <>
+              {act("Approve", () => decide(r), "approve")}
+              {act("Reject", () =>
+                edit(
+                  "Reject request",
+                  "decide",
+                  [reason],
+                  {},
+                  { id: r.id, status: "Rejected" },
+                ),
+              )}
+              {remove(
+                "Delete",
+                `Cancel and delete this pending ${r.kind.toLowerCase()} request?`,
+                "delete_request",
+                { id: r.id },
+              )}
+            </>
+          )}
+          {r.status === "Approved" &&
+            ["Week off", "Planned leave", "Unplanned leave"].includes(r.kind) &&
+            can("decide") &&
+            remove(
+              "Remove",
+              `Remove this approved ${r.kind.toLowerCase()} (${r.first_day})? Blocked if payroll is locked.`,
+              "delete_request",
+              { id: r.id },
             )}
-          </div>
-        ),
+        </div>,
       ]),
     );
-  const feature = (n: number, label: string, value: any) => (
-    <button key={label} className="metric" onClick={() => go(n)}>
-      <span>
-        {label}
+  const feature = (
+    n: number,
+    label: string,
+    value: any,
+    opts: { tone?: string; icon?: ReactNode; note?: string } = {},
+  ) => (
+    <button
+      key={label}
+      className={"metric " + (opts.tone ? "tone-" + opts.tone : "tone-amber")}
+      onClick={() => go(n)}
+    >
+      <div className="metric-top">
+        <span className="metric-ico">{opts.icon || <ArrowUpRight size={17} />}</span>
         <ArrowUpRight size={15} />
-      </span>
-      <strong>{value}</strong>
+      </div>
+      <div>
+        <span className="metric-label">{label}</span>
+        <strong>{value}</strong>
+      </div>
+      {opts.note && <span className="metric-note">{opts.note}</span>}
     </button>
   );
+  const cafeOpen = isCafeOpenNow(branch.opens, branch.closes);
   const exportData = async (name: string, rows: Data[], format: string) => {
     try {
       await (await import("./reports")).download(name, rows, format);
@@ -814,7 +1038,19 @@ function App() {
   return (
     <div className="shell">
       <aside className={menu ? "open" : ""}>
-        <img src="/wordmark.png" alt="Dripzy" />
+        <div className="brand-box">
+          <img src="/wordmark.png" alt="Dripzy" />
+          <div className="brand-tag">Drip Into Delicious</div>
+        </div>
+        <div className="cafe-pill">
+          <i className={"pulse " + (cafeOpen ? "live" : "")} />
+          <div>
+            <strong>{cafeOpen ? "Kitchen Live" : "Off Hours"}</strong>
+            <span>
+              {branch.opens.slice(0, 5)} – {branch.closes.slice(0, 5)} IST
+            </span>
+          </div>
+        </div>
         <nav>{menuItems}</nav>
         <footer>
           <ShieldCheck size={17} />
@@ -830,15 +1066,31 @@ function App() {
           >
             <Menu />
           </button>
-          <Building2 size={19} />
-          <b>{branch.name}</b>
+          <div className="branch-head">
+            <Building2 size={18} />
+            <div>
+              <b>{branch.name}</b>
+              <small>{branch.address}</small>
+            </div>
+          </div>
           <span className="grow" />
-          <button onClick={() => go(9)} aria-label="Notifications">
+          <span className={"status-chip " + (cafeOpen ? "live" : "")}>
+            <i className={"pulse " + (cafeOpen ? "live" : "")} />
+            {cafeOpen ? "OPEN NOW" : "CLOSED"} · {branch.opens.slice(0, 5)}–
+            {branch.closes.slice(0, 5)}
+          </span>
+          <button
+            className="bell-btn"
+            onClick={() => go(9)}
+            aria-label="Notifications"
+          >
             <Bell size={18} />
+            {notices.length > 0 && <i className="bell-dot" />}
           </button>
           <b className="avatar">{db.role[0].toUpperCase()}</b>
           {!local && (
             <button
+              aria-label="Sign out"
               onClick={() => {
                 clearMfaSession();
                 set(undefined);
@@ -863,37 +1115,73 @@ function App() {
               </small>
               <h1>{pages[page]}</h1>
             </div>
-            {page < 2 && add}
+            {page === 1 && add}
           </div>
           {error && <p role="alert">{error}</p>}
           {page === 0 && (
             <>
-              {employees.length === 0 && (
-                <div className="banner">
-                  <div>
-                    <small>GETTING STARTED</small>
-                    <h2>Build your team</h2>
-                    <p>
-                      Add an employee to schedule their first shift and start
-                      tracking attendance.
-                    </p>
-                  </div>
-                  <UsersRound size={72} />
+              <div className="cafe-hero">
+                <div>
+                  <small>
+                    <Flame size={14} /> {cafeOpen ? "SERVICE IN PROGRESS" : "CAFE PREP & ROSTER"}
+                  </small>
+                  <h2>
+                    {greetingIST()}, {owner ? "Owner" : "Manager"}
+                  </h2>
+                  <p>
+                    {employees.length === 0
+                      ? "Add your first cafe team member to start scheduling shifts and tracking live attendance."
+                      : `${nowDays.filter((x: Data) => x.arrival && !x.departure).length} staff on the floor right now · ${pending.length} pending approval${pending.length === 1 ? "" : "s"} · Wi-Fi: ${branch.wifi}`}
+                  </p>
                 </div>
-              )}
+                <div className="hero-actions">
+                  {owner && act("Add staff", () => employeeForm(), "primary")}
+                  {can("assign") &&
+                    act(
+                      "Assign shift",
+                      () =>
+                        edit("Assign shift", "assign", [
+                          employee,
+                          shift,
+                          day,
+                          until,
+                        ]),
+                      "ghost",
+                    )}
+                  {act("Today's floor", () => go(2), "ghost")}
+                </div>
+              </div>
               <div className="metrics">
-                {feature(1, "Active staff", active.length)}
+                {feature(1, "Active staff", active.length, {
+                  tone: "amber",
+                  icon: <UsersRound size={18} />,
+                  note: `${branch.headcount ? "Target " + branch.headcount : "No headcount limit"}`,
+                })}
                 {feature(
                   2,
                   "Present today",
                   nowDays.filter((x: Data) => x.arrival).length,
+                  {
+                    tone: "mint",
+                    icon: <UserCheck size={18} />,
+                    note: `Of ${nowDays.filter((x: Data) => !x.off_kind).length} scheduled`,
+                  },
                 )}
                 {feature(
                   2,
-                  "Working now",
+                  "On floor now",
                   nowDays.filter((x: Data) => x.arrival && !x.departure).length,
+                  {
+                    tone: "blue",
+                    icon: <Coffee size={18} />,
+                    note: `${branch.opens.slice(0, 5)}–${branch.closes.slice(0, 5)} window`,
+                  },
                 )}
-                {feature(4, "Requests pending", pending.length)}
+                {feature(4, "Requests pending", pending.length, {
+                  tone: pending.length > 0 ? "rose" : "mint",
+                  icon: <AlertCircle size={18} />,
+                  note: pending.length > 0 ? "Needs your review" : "All caught up",
+                })}
               </div>
               <div className="split">
                 <article>
@@ -906,18 +1194,19 @@ function App() {
                 <article>
                   <h3>Day summary</h3>
                   {[
-                    ["Absent", count("bsen")],
-                    ["Week off", count("Week off")],
-                    ["On leave", count("leave")],
+                    ["Absent", count("bsen"), "b-rose"],
+                    ["Week off", count("Week off"), "b-mint"],
+                    ["On leave", count("leave"), "b-blue"],
                     [
                       "Needs review",
                       count("Missing") +
                         count("Pending") +
                         count("Provisional") +
                         count("Early"),
+                      "",
                     ],
-                  ].map(([s, n]) => (
-                    <div className="bar" key={s}>
+                  ].map(([s, n, tone]) => (
+                    <div className={"bar " + tone} key={s}>
                       <span>
                         {s}
                         <b>{n}</b>
@@ -943,6 +1232,7 @@ function App() {
                     5,
                     "Outstanding advances",
                     money(advances, "outstanding"),
+                    { tone: "rose", icon: <Wallet size={18} /> },
                   )}
                   {["Draft", "Approved", "Paid"].map((s) =>
                     feature(
@@ -952,6 +1242,10 @@ function App() {
                         payroll.filter((x: Data) => x.stage === s),
                         "net",
                       ),
+                      {
+                        tone: s === "Paid" ? "mint" : s === "Approved" ? "blue" : "amber",
+                        icon: <ScrollText size={18} />,
+                      },
                     ),
                   )}
                 </div>
@@ -969,7 +1263,7 @@ function App() {
                 ["Staff ID", "Name", "Role", "Shift", "Joined", "Status", ""],
                 employees.filter(match).map((e: Data) => [
                   e.code,
-                  <b>{e.name}</b>,
+                  staffBadge(e.name),
                   e.position,
                   select(roster)[e.shift],
                   e.joined,
@@ -977,6 +1271,7 @@ function App() {
                   owner && (
                     <div className="inline">
                       {act("Edit", () => employeeForm(e))}
+                      {act("Docs", () => docsModal(e))}
                       {act("Activate", () => invite(e))}
                       {act("Status", () =>
                         edit(
@@ -996,22 +1291,59 @@ function App() {
                         ),
                       )}
                       {act("Salary", () =>
-                        edit(
+                        open(
                           e.name +
                             " · " +
                             (e.salary
                               ? rupees(e.salary.base)
                               : "No salary set"),
-                          "salary",
-                          [
-                            ["day", "Effective date", "date", e.joined],
-                            ["basis", "Pay basis", ["Monthly", "Daily"]],
-                            ["base", "Base salary ₹", "money"],
-                            ["allowance", "Per-cycle allowance ₹", "money"],
-                          ],
-                          {},
-                          { employee: e.id },
+                          <>
+                            {e.salary && (
+                              <div className="row">
+                                <p>
+                                  Current: {e.salary.basis} ·{" "}
+                                  {rupees(e.salary.base)} (effective{" "}
+                                  {e.salary.effective})
+                                </p>
+                                {remove(
+                                  "Delete entry",
+                                  `Delete salary entry effective ${e.salary.effective} for ${e.name}?`,
+                                  "delete_salary",
+                                  {
+                                    employee: e.id,
+                                    day: e.salary.effective,
+                                  },
+                                )}
+                              </div>
+                            )}
+                            <Form
+                              fields={[
+                                ["day", "Effective date", "date", e.joined],
+                                ["basis", "Pay basis", ["Monthly", "Daily"]],
+                                ["base", "Base salary ₹", "money"],
+                                [
+                                  "allowance",
+                                  "Per-cycle allowance ₹",
+                                  "money",
+                                ],
+                              ]}
+                              save={async (v) => {
+                                await api("salary", {
+                                  employee: e.id,
+                                  ...v,
+                                });
+                                await load();
+                                modal(null);
+                              }}
+                            />
+                          </>,
                         ),
+                      )}
+                      {remove(
+                        "Delete",
+                        `Delete unused employee "${e.name}" (${e.code})? Blocked automatically if they have attendance, advance ledger, or payroll history.`,
+                        "delete_employee",
+                        { employee: e.id },
                       )}
                     </div>
                   ),
@@ -1021,6 +1353,34 @@ function App() {
           )}
           {page === 2 && (
             <article>
+              <div className="floor-strip">
+                <div className="floor-chip">
+                  <span>Scheduled</span>
+                  <strong>{days.filter((x: Data) => !x.off_kind).length}</strong>
+                </div>
+                <div className="floor-chip">
+                  <span>In kitchen</span>
+                  <strong>
+                    {days.filter((x: Data) => x.arrival && !x.departure).length}
+                  </strong>
+                </div>
+                <div className="floor-chip">
+                  <span>Late</span>
+                  <strong>
+                    {days.filter((x: Data) => x.status === "Late").length}
+                  </strong>
+                </div>
+                <div className="floor-chip">
+                  <span>Needs review</span>
+                  <strong>
+                    {
+                      days.filter((x: Data) =>
+                        /Missing|Pending|Provisional|Early|bsen/.test(x.status),
+                      ).length
+                    }
+                  </strong>
+                </div>
+              </div>
               {dateBar}
               {filters(days)}
               {live(days.filter(match))}
@@ -1028,7 +1388,7 @@ function App() {
           )}
           {page === 3 && (
             <>
-              <article>
+              <article className="roster-grid">
                 {title(
                   "Shift schedule",
                   can("assign") &&
@@ -1044,19 +1404,109 @@ function App() {
                       true,
                     ),
                 )}
+                <div className="roster-legend">
+                  <span className="shift-pill s-default">Default shift</span>
+                  <span className="shift-pill s-custom">Custom shift</span>
+                  <span className="shift-pill s-off">Week off</span>
+                  <span className="shift-pill s-leave">Leave</span>
+                </div>
                 {dateBar}
-                {table(
-                  ["Staff", ...cells.map((d) => d.slice(5))],
-                  employees.map((e: Data) => [
-                    e.name,
-                    ...cells.map((d) => {
-                      const row = days.find(
-                        (r: Data) => r.employee === e.id && r.day === d,
-                      );
-                      return row?.off_kind || row?.shift_name || "—";
-                    }),
-                  ]),
-                )}
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Staff</th>
+                        {cells.map((d) => {
+                          const dt = new Date(d + "T00:00:00Z");
+                          const wk = dt.getUTCDay();
+                          const isWknd = wk === 0 || wk === 6;
+                          const wd = dt.toLocaleDateString("en-IN", {
+                            weekday: "short",
+                            timeZone: "UTC",
+                          });
+                          return (
+                            <th key={d} className={isWknd ? "weekend" : ""}>
+                              {wd} {d.slice(5)}
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {employees.map((e: Data) => (
+                        <tr key={e.id}>
+                          <td>{staffBadge(e.name)}</td>
+                          {cells.map((d) => {
+                            const row = days.find(
+                              (r: Data) => r.employee === e.id && r.day === d,
+                            );
+                            const label = row?.off_kind || row?.shift_name || "—";
+                            const pillCls =
+                              label === "Week off"
+                                ? "s-off"
+                                : /leave/i.test(label)
+                                  ? "s-leave"
+                                  : label === "—"
+                                    ? "s-empty"
+                                    : row?.shift === e.shift
+                                      ? "s-default"
+                                      : "s-custom";
+                            return (
+                              <td key={d}>
+                                {can("assign") ? (
+                                  <button
+                                    className={"shift-pill " + pillCls}
+                                    title={`Click to change ${e.name} on ${d}`}
+                                    onClick={() =>
+                                      open(
+                                        `Schedule · ${e.name} (${d})`,
+                                        <>
+                                          {row?.off_kind && (
+                                            <div className="row" style={{ marginBottom: 14 }}>
+                                              <p>
+                                                Currently marked: <b>{row.off_kind}</b>
+                                              </p>
+                                              {remove(
+                                                "Clear time off",
+                                                `Clear ${row.off_kind} for ${e.name} on ${d}? Blocked if payroll is locked.`,
+                                                "clear_time_off",
+                                                { employee: e.id, day: d },
+                                              )}
+                                            </div>
+                                          )}
+                                          <Form
+                                            fields={[employee, shift, day, until]}
+                                            initial={{
+                                              employee: e.id,
+                                              shiftId: row?.shift ?? e.shift,
+                                              day: d,
+                                              until: d,
+                                            }}
+                                            save={async (v) => {
+                                              await api("assign", v);
+                                              await load();
+                                              modal(null);
+                                            }}
+                                          />
+                                        </>,
+                                      )
+                                    }
+                                  >
+                                    {label}
+                                  </button>
+                                ) : (
+                                  <span className={"shift-pill " + pillCls}>
+                                    {label}
+                                  </span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </article>
               {warnings.length > 0 && (
                 <article>
@@ -1080,6 +1530,7 @@ function App() {
                     "Break",
                     "Minimum",
                     "Below minimum",
+                    ...(can("settings") ? ["Actions"] : []),
                   ],
                   roster.map((s: Data) => [
                     s.name,
@@ -1100,6 +1551,20 @@ function App() {
                               ).length < s.minimum,
                           )
                           .join(", ") || "—",
+                    ...(can("settings")
+                      ? [
+                          <div className="inline">
+                            {act("Edit", () => editShift(s))}
+                            {roster.length > 1 &&
+                              remove(
+                                "Delete",
+                                `Delete unused shift "${s.name}"? (Blocked automatically if assigned to staff or used in attendance.)`,
+                                "delete_shift",
+                                { shiftId: s.id },
+                              )}
+                          </div>,
+                        ]
+                      : []),
                   ]),
                 )}
               </article>
@@ -1144,18 +1609,28 @@ function App() {
                     a.disbursed || "Pending",
                     rupees(a.outstanding),
                     owner &&
-                      (!a.disbursed || a.outstanding > 0) &&
-                      act(a.disbursed ? "Repay" : "Disburse", () =>
-                        edit(
-                          "Record transaction",
-                          "ledger",
-                          [day, ...(a.disbursed ? [amount] : []), reason],
-                          {},
-                          {
-                            id: a.id,
-                            kind: a.disbursed ? "Repayment" : "Disbursed",
-                          },
-                        ),
+                      (!a.disbursed || a.outstanding > 0) && (
+                        <div className="inline">
+                          {act(a.disbursed ? "Repay" : "Disburse", () =>
+                            edit(
+                              "Record transaction",
+                              "ledger",
+                              [day, ...(a.disbursed ? [amount] : []), reason],
+                              {},
+                              {
+                                id: a.id,
+                                kind: a.disbursed ? "Repayment" : "Disbursed",
+                              },
+                            ),
+                          )}
+                          {!a.disbursed &&
+                            remove(
+                              "Delete",
+                              `Delete undisbursed advance for ${staff(a.employee)}?`,
+                              "delete_advance",
+                              { id: a.id },
+                            )}
+                        </div>
                       ),
                   ]),
                 )}
@@ -1203,14 +1678,24 @@ function App() {
                         owner && (
                           <div className="inline">
                             {r.stage === "Draft"
-                              ? act("Approve", () =>
-                                  edit(
-                                    "Approve and lock period",
-                                    "approve",
-                                    [reason],
-                                    {},
-                                    { id: r.period },
-                                  ),
+                              ? (
+                                  <>
+                                    {act("Approve", () =>
+                                      edit(
+                                        "Approve and lock period",
+                                        "approve",
+                                        [reason],
+                                        {},
+                                        { id: r.period },
+                                      ),
+                                    )}
+                                    {remove(
+                                      "Delete",
+                                      `Delete draft payroll cycle ${r.start} to ${r.end}?`,
+                                      "delete_period",
+                                      { id: r.period },
+                                    )}
+                                  </>
                                 )
                               : r.stage === "Approved" && (
                                   <>
@@ -1293,9 +1778,73 @@ function App() {
                           </dl>,
                         ),
                       )}
-                      {act("PDF", () =>
-                        exportData("Payslip " + r.start, [pays[i]], "PDF"),
-                      )}
+                      {act("PDF", () => {
+                        const emp = employees.find(
+                          (e: Data) => e.id === r.employee,
+                        );
+                        const empDays = days.filter(
+                          (d: Data) =>
+                            d.employee === r.employee &&
+                            d.day >= r.start &&
+                            d.day <= r.end,
+                        );
+                        const cycleDays =
+                          Math.max(
+                            0,
+                            Math.round(
+                              (Date.parse(r.end) - Date.parse(r.start)) /
+                                86400000,
+                            ) + 1,
+                          ) || undefined;
+                        const outstandingAdvance = advances
+                          .filter((a: Data) => a.employee === r.employee)
+                          .reduce(
+                            (n: number, a: Data) => n + Number(a.outstanding || 0),
+                            0,
+                          );
+                        exportData(
+                          "Payslip " + r.start,
+                          [
+                            {
+                              ...pays[i],
+                              period: r.start,
+                              periodEnd: r.end,
+                              code: emp?.code,
+                              position: emp?.position,
+                              joined: emp?.joined,
+                              basis: emp?.salary?.basis || "Monthly",
+                              branch: branch.name,
+                              address: branch.address,
+                              days: cycleDays,
+                              scheduled: empDays.length
+                                ? empDays.filter((d: Data) => !d.off_kind).length
+                                : undefined,
+                              present: empDays.length
+                                ? empDays.filter((d: Data) =>
+                                    /Present|Late|Early|Manual/.test(d.status),
+                                  ).length
+                                : undefined,
+                              weekOff: empDays.length
+                                ? empDays.filter(
+                                    (d: Data) => d.off_kind === "Week off",
+                                  ).length
+                                : undefined,
+                              leave: empDays.length
+                                ? empDays.filter((d: Data) =>
+                                    String(d.status).includes("leave"),
+                                  ).length
+                                : undefined,
+                              absent: empDays.length
+                                ? empDays.filter((d: Data) =>
+                                    String(d.status).includes("bsen"),
+                                  ).length
+                                : undefined,
+                              outstandingAdvance,
+                            },
+                          ],
+                          "PDF",
+                        );
+                      })}
                     </div>,
                   ]),
                 )}
@@ -1338,6 +1887,17 @@ function App() {
           )}
           {page === 9 && (
             <article>
+              {title(
+                "Activity",
+                notices.length > 0 &&
+                  can("settings") &&
+                  remove(
+                    "Clear all",
+                    "Clear all branch notifications?",
+                    "clear_notices",
+                    {},
+                  ),
+              )}
               {table(
                 ["Date", "Time", "Activity"],
                 notices.map((r: Data) => [
@@ -1437,7 +1997,28 @@ function App() {
           {page === 11 && owner && (
             <>
               <article>
-                {title(branch.name, badge(local ? "Local only" : "Cloud"))}
+                {title(
+                  branch.name,
+                  <div className="inline">
+                    {badge(local ? "Local only" : "Cloud")}
+                    {act("Edit branch", () =>
+                      edit(
+                        "Edit branch details",
+                        "branch_details",
+                        [
+                          ["name", "Branch name"],
+                          ["address", "Address"],
+                          ["wifi", "Authorized staff Wi-Fi name"],
+                        ],
+                        {
+                          name: branch.name,
+                          address: branch.address,
+                          wifi: branch.wifi,
+                        },
+                      ),
+                    )}
+                  </div>,
+                )}
                 <p>
                   {branch.address} · {branch.opens} – {branch.closes} ·
                   Asia/Kolkata
@@ -1471,7 +2052,15 @@ function App() {
                     m.uid,
                     String(m.enabled),
                     m.permissions.join(", "),
-                    act("Edit", () => manager(m)),
+                    <div className="inline">
+                      {act("Edit", () => manager(m))}
+                      {remove(
+                        "Delete",
+                        `Remove manager access for ${m.uid}?`,
+                        "delete_manager",
+                        { uid: m.uid },
+                      )}
+                    </div>,
                   ]),
                   local
                     ? "Manager sign-in requires cloud setup."
@@ -1500,12 +2089,20 @@ function App() {
                   versions.map((r: Data) => [
                     r.effective,
                     time(r.confirmed_at),
-                    act("View", () =>
-                      open(
-                        "Confirmed policy",
-                        <pre>{JSON.stringify(r.settings, null, 2)}</pre>,
-                      ),
-                    ),
+                    <div className="inline">
+                      {act("View", () =>
+                        open(
+                          "Confirmed policy",
+                          <pre>{JSON.stringify(r.settings, null, 2)}</pre>,
+                        ),
+                      )}
+                      {remove(
+                        "Delete",
+                        `Delete unused payroll policy effective ${r.effective}?`,
+                        "delete_policy",
+                        { id: r.id },
+                      )}
+                    </div>,
                   ]),
                   "Payroll is locked until a policy is confirmed.",
                 )}
