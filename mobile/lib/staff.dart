@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:http/http.dart' as http;
@@ -28,8 +29,10 @@ void main() => runApp(
 
 const blocked =
     'Please connect to the authorized DRIPZY Wi-Fi network to access the staff application.';
-const int kStaffBuild = 4;
-const Duration kStaffPauseGrace = Duration(seconds: 60);
+const int kStaffBuild = 5;
+const String _kDeviceKey = 'dripzy_staff_device';
+const String _kTokenKey = 'dripzy_staff_token';
+const String _kCodeKey = 'dripzy_staff_code';
 const String kUpdateCheckUrl = String.fromEnvironment(
   'UPDATE_CHECK_URL',
   defaultValue:
@@ -64,7 +67,8 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       preference = TextEditingController(),
       start = TextEditingController(text: date(0)),
       end = TextEditingController(text: date(0));
-  final device = base64Url.encode(
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  String device = base64Url.encode(
     List.generate(24, (_) => Random.secure().nextInt(256)),
   );
   final VerificationProvider provider = MovementScreen();
@@ -76,7 +80,6 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
   Json? data;
   String token = '', message = '', kind = 'Week off';
   String updateVersion = '', updateUrl = '', updateNotes = '';
-  DateTime? _pausedAt;
   @override
   void initState() {
     super.initState();
@@ -86,6 +89,57 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     });
     timer = Timer.periodic(const Duration(seconds: 4), (_) => check());
     _checkForUpdate();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final savedDevice = await _storage.read(key: _kDeviceKey);
+      if (savedDevice != null && savedDevice.length >= 20) {
+        device = savedDevice;
+      } else {
+        await _storage.write(key: _kDeviceKey, value: device);
+      }
+      final savedCode = await _storage.read(key: _kCodeKey);
+      if (savedCode != null && savedCode.isNotEmpty && mounted) {
+        code.text = savedCode;
+      }
+      final savedToken = await _storage.read(key: _kTokenKey);
+      if (savedToken != null && savedToken.isNotEmpty) {
+        token = savedToken;
+        // Auto-unlock only if currently on authorized DRIPZY Wi-Fi.
+        if (await Permission.locationWhenInUse.isGranted && await network()) {
+          final ping = await send('ping');
+          if (ping['wifi'] == wifi.text && mounted) {
+            setState(() => verified = true);
+            await refresh();
+          }
+        }
+      }
+    } catch (_) {
+      // Never block launch on storage/network errors; user can verify manually.
+    }
+  }
+
+  Future<void> _saveSession(String newToken, String staffCode) async {
+    token = newToken;
+    try {
+      await _storage.write(key: _kDeviceKey, value: device);
+      await _storage.write(key: _kTokenKey, value: newToken);
+      await _storage.write(key: _kCodeKey, value: staffCode);
+    } catch (_) {}
+  }
+
+  Future<void> _clearStoredToken() async {
+    token = '';
+    try {
+      await _storage.delete(key: _kTokenKey);
+    } catch (_) {}
+  }
+
+  Future<void> signOut() async {
+    await _clearStoredToken();
+    lock(clearToken: true);
   }
 
   Future<void> _checkForUpdate() async {
@@ -117,18 +171,12 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.paused) {
-      _pausedAt ??= DateTime.now();
-    } else if (s == AppLifecycleState.resumed) {
-      final away = _pausedAt == null
-          ? Duration.zero
-          : DateTime.now().difference(_pausedAt!);
-      _pausedAt = null;
-      if (away >= kStaffPauseGrace) {
-        lock();
-      } else if (verified) {
-        // Re-check authorized Wi-Fi immediately on quick resume without wiping forms.
+    if (s == AppLifecycleState.resumed) {
+      // Keep saved login token; simply re-verify authorized DRIPZY Wi-Fi.
+      if (verified) {
         check();
+      } else if (token.isNotEmpty) {
+        _restoreSession();
       }
     }
   }
@@ -156,16 +204,15 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void lock() {
+  void lock({bool clearToken = false}) {
     if (!mounted) return;
     epoch++;
-    token = '';
+    if (clearToken) {
+      token = '';
+      code.clear();
+    }
     password.clear();
     activation.clear();
-    reason.clear();
-    amount.clear();
-    preference.clear();
-    code.clear();
     Navigator.of(context).popUntil((r) => r.isFirst);
     setState(() {
       verified = false;
@@ -227,7 +274,10 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       throw blocked;
     }
     final result = jsonDecode(r.body) as Json;
-    if (r.statusCode == 401) lock();
+    if (r.statusCode == 401) {
+      await _clearStoredToken();
+      lock(clearToken: true);
+    }
     if (r.statusCode != 200 || result['error'] != null) {
       throw result['error'] ?? 'Gateway unavailable';
     }
@@ -408,7 +458,11 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       title: Image.asset('assets/wordmark.png', width: 108),
       actions: [
         if (verified)
-          IconButton(onPressed: lock, icon: const Icon(Icons.logout)),
+          IconButton(
+            onPressed: signOut,
+            tooltip: 'Log out',
+            icon: const Icon(Icons.logout),
+          ),
       ],
     ),
     body: SafeArea(
@@ -479,6 +533,13 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
               final r = await send('ping');
               if (r['wifi'] != wifi.text) throw blocked;
               verified = true;
+              if (token.isNotEmpty) {
+                try {
+                  await refresh();
+                } catch (_) {
+                  await _clearStoredToken();
+                }
+              }
             }),
           ] else ...[
             const ListTile(
@@ -494,14 +555,15 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
                 secret: true,
               ),
               button('Sign in', () async {
+                final staffCode = code.text.trim().toUpperCase();
                 final result = await send('login', {
-                  'code': code.text.trim().toUpperCase(),
+                  'code': staffCode,
                   'password': password.text,
                   'activation': activation.text,
                 });
                 password.clear();
                 activation.clear();
-                token = result['token'];
+                await _saveSession(result['token'] as String, staffCode);
                 await refresh();
               }),
             ] else if (tab == 0)

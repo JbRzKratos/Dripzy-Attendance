@@ -154,7 +154,8 @@ export function gateway(backend: Backend, id: string, wifi: string) {
       sessions.set(session, {
         uid: account.uid,
         device,
-        expires: now + 15 * 60000,
+        // 30-day session; deactivated staff are still blocked immediately by DB checks.
+        expires: now + 30 * 24 * 60 * 60000,
       });
       return { token: session };
     }

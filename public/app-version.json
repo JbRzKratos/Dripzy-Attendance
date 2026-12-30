@@ -1,14 +1,14 @@
 {
   "staff": {
-    "version": "1.0.3",
-    "build": 4,
-    "downloadUrl": "",
-    "notes": "Fixed release-mode face check error (R8/ML Kit keep rules), faster camera processing, and easier smile/turn detection."
+    "version": "1.0.4",
+    "build": 5,
+    "downloadUrl": "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Staff-1.0.4.apk",
+    "notes": "Stay logged in securely until you tap Log out (Keystore-encrypted session, auto-restores on DRIPZY Wi-Fi)."
   },
   "owner": {
     "version": "1.0.2",
     "build": 3,
-    "downloadUrl": "",
+    "downloadUrl": "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Owner-1.0.2.apk",
     "notes": "Added 1-tap Update button opening the download link directly in your browser."
   }
 }
