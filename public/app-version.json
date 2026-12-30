@@ -1,14 +1,14 @@
 {
   "staff": {
-    "version": "1.0.1",
-    "build": 2,
+    "version": "1.0.3",
+    "build": 4,
     "downloadUrl": "",
-    "notes": "Preserves form state across brief app switching (<60s) while keeping strict DRIPZY Wi-Fi verification on resume."
+    "notes": "Fixed release-mode face check error (R8/ML Kit keep rules), faster camera processing, and easier smile/turn detection."
   },
   "owner": {
-    "version": "1.0.1",
-    "build": 2,
+    "version": "1.0.2",
+    "build": 3,
     "downloadUrl": "",
-    "notes": "Fixed WebView reload/form reset on minimize, added 60s biometric grace window (so switching to Authenticator never wipes inputs), and added in-app update banner."
+    "notes": "Added 1-tap Update button opening the download link directly in your browser."
   }
 }

@@ -19,7 +19,7 @@ class MovementScreen implements VerificationProvider {
 
 bool meetsChallenge(String challenge, double? smile, double? yaw) =>
     challenge == 'Smile'
-    ? (smile ?? 0) > .55
+    ? (smile ?? 0) > .50
     : challenge == 'Turn' && (yaw ?? 0).abs() > 13;
 
 String? faceProblem(int count, double width) {
@@ -43,13 +43,13 @@ class _SelfieState extends State<Selfie> {
   final detector = FaceDetector(
     options: FaceDetectorOptions(
       enableClassification: true,
-      performanceMode: FaceDetectorMode.accurate,
+      performanceMode: FaceDetectorMode.fast,
     ),
   );
   CameraController? camera;
   bool ready = false, busy = false, baseline = false;
   int attempts = 0;
-  String message = 'Step 1 of 2: Look straight with a neutral expression.';
+  String message = 'Step 1 of 2: Look straight and tap below.';
   @override
   void initState() {
     super.initState();
@@ -64,7 +64,7 @@ class _SelfieState extends State<Selfie> {
       if (!mounted) return;
       camera = CameraController(
         front,
-        ResolutionPreset.high,
+        ResolutionPreset.medium,
         enableAudio: false,
       );
       await camera!.initialize();
@@ -128,7 +128,7 @@ class _SelfieState extends State<Selfie> {
           if (widget.challenge == 'Smile') {
             throw attempts >= 3
                 ? 'Could not detect smile (${((face.smilingProbability ?? 0) * 100).round()}%). Try better light or cancel to request manual review.'
-                : 'Smile a bit wider (${((face.smilingProbability ?? 0) * 100).round()}% detected, need >55%) and tap again.';
+                : 'Smile a bit wider (${((face.smilingProbability ?? 0) * 100).round()}% detected, need >50%) and tap again.';
           }
           throw attempts >= 3
               ? 'Could not detect head turn (${(face.headEulerAngleY ?? 0).abs().round()}°). Try better light or cancel to request manual review.'
@@ -139,7 +139,9 @@ class _SelfieState extends State<Selfie> {
         if (mounted) Navigator.pop(context, base64Encode(bytes));
       }
     } catch (e) {
-      message = e is String ? e : 'Unable to check face. Please retry.';
+      message = e is String
+          ? e
+          : 'Camera check failed (${e.runtimeType}). Tap retry or cancel for manual review.';
     } finally {
       if (file != null && await file.exists()) await file.delete();
       if (mounted) setState(() => busy = false);

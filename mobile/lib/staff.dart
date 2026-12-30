@@ -11,6 +11,7 @@ import 'package:network_info_plus/network_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'selfie.dart';
 
@@ -27,7 +28,7 @@ void main() => runApp(
 
 const blocked =
     'Please connect to the authorized DRIPZY Wi-Fi network to access the staff application.';
-const int kStaffBuild = 2;
+const int kStaffBuild = 4;
 const Duration kStaffPauseGrace = Duration(seconds: 60);
 const String kUpdateCheckUrl = String.fromEnvironment(
   'UPDATE_CHECK_URL',
@@ -189,16 +190,14 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
 
   Future<http.Client> _httpClient() async {
     if (_client != null) return _client!;
-    if (kDebugMode) {
-      try {
-        final certBytes = await rootBundle.load('assets/debug_ca.crt');
-        final ctx = SecurityContext(withTrustedRoots: true);
-        ctx.setTrustedCertificatesBytes(certBytes.buffer.asUint8List());
-        _client = IOClient(HttpClient(context: ctx));
-        return _client!;
-      } catch (_) {
-        // Fall through to default strict system CA client.
-      }
+    try {
+      final certBytes = await rootBundle.load('assets/cafe_ca.crt');
+      final ctx = SecurityContext(withTrustedRoots: true);
+      ctx.setTrustedCertificatesBytes(certBytes.buffer.asUint8List());
+      _client = IOClient(HttpClient(context: ctx));
+      return _client!;
+    } catch (_) {
+      // Fall through to default strict system CA client.
     }
     _client = http.Client();
     return _client!;
@@ -433,15 +432,26 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
                       ? 'Tap Copy to open the new Dripzy Staff APK link in your browser.'
                       : updateNotes,
                 ),
-                trailing: TextButton(
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: updateUrl));
-                    setState(
-                      () => message =
-                          'Update link copied! Paste it in your browser to download.',
-                    );
+                trailing: FilledButton.tonal(
+                  onPressed: () async {
+                    final uri = Uri.tryParse(updateUrl);
+                    if (uri != null &&
+                        uri.scheme == 'https' &&
+                        await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        )) {
+                      return;
+                    }
+                    await Clipboard.setData(ClipboardData(text: updateUrl));
+                    if (mounted) {
+                      setState(
+                        () => message =
+                            'Update link copied! Paste it in your browser to download.',
+                      );
+                    }
                   },
-                  child: const Text('Copy'),
+                  child: const Text('Update'),
                 ),
               ),
             ),

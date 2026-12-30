@@ -56,6 +56,7 @@ android {
         }
         buildTypes.getByName("release") {
             signingConfig = signingConfigs.getByName("distribution")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

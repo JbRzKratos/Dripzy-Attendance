@@ -4,9 +4,10 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:http/http.dart' as http;
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-const int kOwnerBuild = 2;
+const int kOwnerBuild = 3;
 const Duration kRelockGrace = Duration(seconds: 60);
 const String kOwnerUpdateCheckUrl = String.fromEnvironment(
   'UPDATE_CHECK_URL',
@@ -236,20 +237,31 @@ class _OwnerState extends State<Owner> with WidgetsBindingObserver {
                                 ? 'Copy link to download the latest Dripzy Owner APK.'
                                 : _updateNotes,
                           ),
-                          trailing: TextButton(
-                            onPressed: () {
-                              Clipboard.setData(
+                          trailing: FilledButton.tonal(
+                            onPressed: () async {
+                              final uri = Uri.tryParse(_updateUrl);
+                              if (uri != null &&
+                                  uri.scheme == 'https' &&
+                                  await launchUrl(
+                                    uri,
+                                    mode: LaunchMode.externalApplication,
+                                  )) {
+                                return;
+                              }
+                              await Clipboard.setData(
                                 ClipboardData(text: _updateUrl),
                               );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Update link copied! Paste in browser to download.',
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Update link copied! Paste in browser to download.',
+                                    ),
                                   ),
-                                ),
-                              );
+                                );
+                              }
                             },
-                            child: const Text('Copy'),
+                            child: const Text('Update'),
                           ),
                         ),
                       ),

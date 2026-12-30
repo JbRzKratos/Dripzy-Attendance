@@ -78,6 +78,8 @@ Run `flutter analyze` and `flutter test` in mobile with the configured Flutter S
 
 ## Open verification and implementation work
 
+- **Next APK update (`v1.0.2+3`)**: Add `url_launcher` so tapping the in-app **Update available** banner opens the HTTPS download URL directly in Chrome (1 tap instead of Copy & Paste). Also bake in the final cafe PC `GATEWAY_URL` (`https://<lan-host>:8443`) for `Dripzy-Staff-Release.apk` once configured.
+
 - Physical Android camera, ML Kit model initialization, spoof resistance, poor light, accessibility, disconnect timing, backgrounding and a real cafe network need testing. The synthetic JPEG gateway test exercises storage and watermarking with a simulated client. The gateway does not independently detect faces. A modified client can misrepresent the movement result.
 - The Supabase Edge Function, deployed MFA, direct cloud access denial, signed URLs, certificate chain, private bucket quotas, actual Cloudflare installation and remote owner access were not exercised in this local run.
 - Full employee profile photo and document handling, downloadable staff payslips, bank disbursement fields, complete notification scheduling, automated evidence retention, position-specific coverage rules and production-grade backup automation remain unfinished. A swap currently changes the requesting employee's assignment only.
