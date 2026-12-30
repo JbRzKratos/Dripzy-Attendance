@@ -1,0 +1,21 @@
+---
+import StaffLayout from "@layouts/StaffLayout.astro";
+import { PageHeader } from "@components/ui/Surface";
+import { EmptyState } from "@components/ui/Feedback";
+---
+
+<StaffLayout title="My Salary" description="Protected employee salary summary and payslip shell for DRIPZY Staff.">
+  <div class="space-y-6">
+    <PageHeader
+      eyebrow="Payroll Summary"
+      title="My Salary"
+      description="Contract rate, approved earnings, deductions, advance balances, and downloadable payslips will load after owner-confirmed payroll rules are enabled."
+    />
+    <div class="surface-card p-5 sm:p-6">
+      <EmptyState
+        title="Salary data protected"
+        description="Personal payroll details are never embedded in static HTML and are accessible only on the authorized DRIPZY Wi-Fi network."
+      />
+    </div>
+  </div>
+</StaffLayout>

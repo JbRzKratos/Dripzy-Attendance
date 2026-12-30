@@ -1,0 +1,21 @@
+---
+import StaffLayout from "@layouts/StaffLayout.astro";
+import { PageHeader } from "@components/ui/Surface";
+import { EmptyState } from "@components/ui/Feedback";
+---
+
+<StaffLayout title="Home" description="DRIPZY Staff home shell gated by the authorized cafe Wi-Fi network.">
+  <div class="space-y-6">
+    <PageHeader
+      eyebrow="Employee Portal Shell"
+      title="Welcome to DRIPZY Staff"
+      description="Personal attendance, check-in/out with live selfie verification, shifts, requests, and salary summaries load exclusively through the authorized DRIPZY Wi-Fi gateway."
+    />
+    <div class="surface-card p-5 sm:p-6">
+      <EmptyState
+        title="Gateway verification required"
+        description="Connect to the authorized DRIPZY Wi-Fi network inside the cafe to authenticate with your Staff ID and access check-in/out actions."
+      />
+    </div>
+  </div>
+</StaffLayout>

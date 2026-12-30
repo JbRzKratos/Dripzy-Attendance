@@ -1,0 +1,21 @@
+---
+import StaffLayout from "@layouts/StaffLayout.astro";
+import { PageHeader } from "@components/ui/Surface";
+import { EmptyState } from "@components/ui/Feedback";
+---
+
+<StaffLayout title="Requests" description="Employee leave, week-off, advance, dispute, and shift-swap request shell.">
+  <div class="space-y-6">
+    <PageHeader
+      eyebrow="Self Service"
+      title="My Requests"
+      description="Submit week-off, planned/unplanned leave, salary advance, verification review, dispute, and shift swap requests once connected to the cafe gateway."
+    />
+    <div class="surface-card p-5 sm:p-6">
+      <EmptyState
+        title="Requests shell ready"
+        description="No dummy requests are embedded. Live submissions use authenticated REST endpoints behind the DRIPZY Wi-Fi gateway."
+      />
+    </div>
+  </div>
+</StaffLayout>

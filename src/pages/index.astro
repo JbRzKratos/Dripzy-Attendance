@@ -1,0 +1,160 @@
+---
+import PublicLayout from "@layouts/PublicLayout.astro";
+import { BRAND } from "@config/brand";
+import { MODULE_DEFINITIONS } from "@config/modules";
+import { INTEGRATION_REGISTRY } from "@integrations/index";
+---
+
+<PublicLayout
+  title={`${BRAND.productName} — ${BRAND.tagline}`}
+  description="Cloud-synchronized attendance, shift scheduling, rotational week-off, leave, salary advance, and payroll ERP foundation for DRIPZY."
+>
+  <section class="banner-espresso rounded-3xl p-8 sm:p-12 lg:p-16 shadow-xl">
+    <div class="grid gap-10 lg:grid-cols-[1.3fr_0.7fr] items-center">
+      <div class="space-y-6">
+        <p class="text-xs font-bold uppercase tracking-[0.2em] text-[var(--accent)]">
+          {BRAND.branchDisplay} · {BRAND.locationDisplay}
+        </p>
+        <h1 class="text-4xl sm:text-5xl font-bold tracking-tight leading-[1.08]">
+          Workforce, Attendance & Payroll ERP Foundation
+        </h1>
+        <p class="text-base sm:text-lg text-[#d4cec3] max-w-2xl leading-relaxed">
+          Modular Astro + TypeScript + Tailwind + React frontend backed by
+          Supabase PostgreSQL, private Cloudflare R2 storage, TOTP MFA, and a
+          server-enforced {BRAND.name} Wi-Fi gateway.
+        </p>
+        <div class="flex flex-wrap gap-3 pt-2">
+          <a
+            href="/owner"
+            class="inline-flex items-center justify-center rounded-xl bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] transition"
+          >
+            Open Owner Shell
+          </a>
+          <a
+            href="/login/owner"
+            class="inline-flex items-center justify-center rounded-xl border border-white/25 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition"
+          >
+            Owner Sign In (MFA)
+          </a>
+          <a
+            href="/status"
+            class="inline-flex items-center justify-center rounded-xl border border-white/15 px-5 py-3 text-sm font-medium text-[#d4cec3] hover:bg-white/10 transition"
+          >
+            View Architecture
+          </a>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-white/10 bg-black/25 p-6 space-y-4">
+        <img
+          src={BRAND.assets.logo}
+          alt={BRAND.name}
+          class="h-16 w-16 rounded-2xl object-cover ring-1 ring-[var(--accent)]/40"
+        />
+        <dl class="space-y-3 text-sm">
+          <div class="flex justify-between gap-2 border-b border-white/10 pb-2">
+            <dt class="text-[#b8b1a5]">Framework</dt>
+            <dd class="font-semibold">Astro 7 + React + TS</dd>
+          </div>
+          <div class="flex justify-between gap-2 border-b border-white/10 pb-2">
+            <dt class="text-[#b8b1a5]">Modules</dt>
+            <dd class="font-semibold">{MODULE_DEFINITIONS.length} independent</dd>
+          </div>
+          <div class="flex justify-between gap-2 border-b border-white/10 pb-2">
+            <dt class="text-[#b8b1a5]">Integrations</dt>
+            <dd class="font-semibold">
+              {INTEGRATION_REGISTRY.filter((i) => i.tier === "free").length} free ·{" "}
+              {INTEGRATION_REGISTRY.filter((i) => i.status === "inactive-stub").length} paid stub
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-[#b8b1a5]">Time zone / Currency</dt>
+            <dd class="font-semibold">
+              {BRAND.timezone} · {BRAND.currency}
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="mt-10 grid gap-5 md:grid-cols-3">
+    <a href="/owner" class="surface-card p-6 hover:border-[var(--accent)] transition space-y-2">
+      <p class="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">
+        Web & Windows PWA
+      </p>
+      <h2 class="text-xl font-bold text-[var(--ink-strong)]">
+        Owner & Admin Dashboard
+      </h2>
+      <p class="text-sm text-muted">
+        Remote access from anywhere with TOTP MFA (AAL2), configurable manager
+        permissions, and 24-hour session cooldown.
+      </p>
+    </a>
+
+    <a href="/staff" class="surface-card p-6 hover:border-[var(--accent)] transition space-y-2">
+      <p class="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">
+        Android & Web Shell
+      </p>
+      <h2 class="text-xl font-bold text-[var(--ink-strong)]">
+        Employee Portal
+      </h2>
+      <p class="text-sm text-muted">
+        Restricted strictly to the authorized {BRAND.name} Wi-Fi network via
+        the on-premises HTTPS gateway.
+      </p>
+    </a>
+
+    <a href="/privacy" class="surface-card p-6 hover:border-[var(--accent)] transition space-y-2">
+      <p class="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">
+        Security First
+      </p>
+      <h2 class="text-xl font-bold text-[var(--ink-strong)]">
+        Privacy & Compliance
+      </h2>
+      <p class="text-sm text-muted">
+        Private storage buckets, no hardcoded salary rules, no embedded secrets,
+        and audit-logged corrections.
+      </p>
+    </a>
+  </section>
+
+  <section class="mt-12 space-y-5">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">
+          Modular Architecture
+        </p>
+        <h2 class="text-2xl font-bold text-[var(--ink-strong)] mt-1">
+          {MODULE_DEFINITIONS.length} Independent Business Modules
+        </h2>
+      </div>
+      <a
+        href="/owner"
+        class="text-sm font-semibold text-[var(--accent-text)] hover:underline"
+      >
+        Explore all shells →
+      </a>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {MODULE_DEFINITIONS.map((m) => (
+        <a
+          href={m.route}
+          class="surface-card p-5 hover:border-[var(--accent)] transition flex flex-col gap-2"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-text)]">
+              Module {String(m.order).padStart(2, "0")}
+            </span>
+            <span class="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-muted">
+              {m.status}
+            </span>
+          </div>
+          <h3 class="font-semibold text-[var(--ink-strong)]">{m.name}</h3>
+          <p class="text-xs text-muted leading-relaxed">{m.summary}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+</PublicLayout>

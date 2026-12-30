@@ -1,0 +1,21 @@
+---
+import StaffLayout from "@layouts/StaffLayout.astro";
+import { PageHeader } from "@components/ui/Surface";
+import { EmptyState } from "@components/ui/Feedback";
+---
+
+<StaffLayout title="My Shifts" description="Employee shift schedule and rotational week-off shell for DRIPZY Staff.">
+  <div class="space-y-6">
+    <PageHeader
+      eyebrow="Shifts & Rotational Week Offs"
+      title="My Shifts"
+      description="Personal roster assignments and approved rotational week offs will appear here after gateway authentication."
+    />
+    <div class="surface-card p-5 sm:p-6">
+      <EmptyState
+        title="No shift data loaded"
+        description="Dynamic shift schedules are fetched at runtime from /api/v1/shifts via the cafe Wi-Fi gateway."
+      />
+    </div>
+  </div>
+</StaffLayout>

@@ -1,0 +1,55 @@
+---
+import "../styles/global.css";
+import { BRAND } from "@config/brand";
+
+interface Props {
+  title?: string;
+  description?: string;
+  noindex?: boolean;
+}
+
+const {
+  title = BRAND.productName,
+  description = `${BRAND.productName} — ${BRAND.tagline} for ${BRAND.branchDisplay}, ${BRAND.locationDisplay}.`,
+  noindex = false,
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content={BRAND.colors.espresso} />
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow, noarchive" />}
+    <link rel="icon" href={BRAND.assets.icon192} />
+    <link rel="apple-touch-icon" href={BRAND.assets.icon192} />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>{title}</title>
+    <script is:inline>
+      try {
+        var saved = localStorage.getItem("dripzy_theme_mode");
+        var dark =
+          saved === "dark" ||
+          (!saved &&
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) {
+          document.documentElement.classList.add("dark");
+          document.documentElement.dataset.theme = "dark";
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <slot />
+    <script is:inline>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("/sw.js").catch(function () {});
+        });
+      }
+    </script>
+  </body>
+</html>

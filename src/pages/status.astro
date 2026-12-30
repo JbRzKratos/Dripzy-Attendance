@@ -1,0 +1,103 @@
+---
+import PublicLayout from "@layouts/PublicLayout.astro";
+import { INTEGRATION_REGISTRY } from "@integrations/index";
+import { DATABASE_MIGRATIONS, PRIVATE_TABLES } from "@lib/supabase/schema";
+import { MODULE_DEFINITIONS } from "@config/modules";
+---
+
+<PublicLayout
+  title="System Architecture · DRIPZY Workforce"
+  description="Architecture overview, integration interfaces, and database migration structure for DRIPZY Workforce."
+>
+  <div class="space-y-10">
+    <div>
+      <p class="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">
+        Technical Foundation
+      </p>
+      <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--ink-strong)] mt-1">
+        Architecture & Integration Contracts
+      </h1>
+      <p class="mt-2 text-muted max-w-3xl">
+        No employee data, credentials, attendance images, or salary numbers are
+        ever generated into static Astro HTML. Every dynamic operation flows
+        through authenticated backend REST APIs.
+      </p>
+    </div>
+
+    <section class="space-y-4">
+      <h2 class="text-xl font-bold text-[var(--ink-strong)]">
+        Configurable Integrations
+      </h2>
+      <div class="grid gap-4 md:grid-cols-2">
+        {INTEGRATION_REGISTRY.map((item) => (
+          <div class="surface-card p-5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-semibold text-[var(--ink-strong)]">{item.name}</h3>
+              <div class="flex gap-1.5">
+                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[var(--bg-subtle)] text-muted">
+                  {item.tier}
+                </span>
+                <span
+                  class={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    item.status === "active"
+                      ? "status-good"
+                      : item.status === "ready"
+                        ? "status-info"
+                        : "status-warn"
+                  }`}
+                >
+                  {item.status}
+                </span>
+              </div>
+            </div>
+            <p class="text-xs font-medium text-[var(--accent-text)]">{item.category}</p>
+            <p class="text-sm text-muted">{item.notes}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="grid gap-6 lg:grid-cols-2">
+      <div class="surface-card p-6 space-y-3">
+        <h2 class="text-lg font-bold text-[var(--ink-strong)]">
+          Database Migrations ({DATABASE_MIGRATIONS.length})
+        </h2>
+        <p class="text-xs text-muted">
+          Located under <code class="font-mono">supabase/migrations/</code>.
+        </p>
+        <ul class="space-y-1.5 font-mono text-xs">
+          {DATABASE_MIGRATIONS.map((m) => (
+            <li class="rounded-lg surface-subtle px-3 py-2">{m}</li>
+          ))}
+        </ul>
+      </div>
+
+      <div class="surface-card p-6 space-y-3">
+        <h2 class="text-lg font-bold text-[var(--ink-strong)]">
+          Private Schema Tables ({PRIVATE_TABLES.length})
+        </h2>
+        <p class="text-xs text-muted">
+          Direct browser access is revoked; reachable only via authenticated backend functions.
+        </p>
+        <div class="flex flex-wrap gap-1.5">
+          {PRIVATE_TABLES.map((t) => (
+            <span class="rounded-md surface-subtle px-2 py-1 font-mono text-[11px]">
+              {t}
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="surface-card p-6 space-y-2">
+      <h2 class="text-lg font-bold text-[var(--ink-strong)]">
+        Module Registry ({MODULE_DEFINITIONS.length})
+      </h2>
+      <p class="text-sm text-muted">
+        Each module under <code class="font-mono">src/modules/&lt;slug&gt;/</code>
+        includes its own types, permissions, validation, REST API layer, UI
+        shell component, barrel export, and unit tests.
+      </p>
+    </section>
+  </div>
+</PublicLayout>

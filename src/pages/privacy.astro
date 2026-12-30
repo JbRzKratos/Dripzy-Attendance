@@ -1,0 +1,49 @@
+---
+import PublicLayout from "@layouts/PublicLayout.astro";
+import { BRAND } from "@config/brand";
+---
+
+<PublicLayout
+  title="Privacy & Security · DRIPZY Workforce"
+  description="Data minimization, private photo storage, network restrictions, and payroll policy governance for DRIPZY Workforce."
+>
+  <article class="surface-card p-6 sm:p-10 max-w-4xl space-y-6">
+    <div>
+      <p class="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">
+        Governance Template
+      </p>
+      <h1 class="text-3xl font-bold tracking-tight text-[var(--ink-strong)] mt-1">
+        Privacy, Data Protection & Security
+      </h1>
+    </div>
+
+    <div class="space-y-4 text-sm text-muted leading-relaxed">
+      <p>
+        <strong class="text-[var(--ink-strong)]">{BRAND.productName}</strong> is
+        designed with data minimization, private storage, and human review at
+        its core:
+      </p>
+      <ul class="list-disc pl-5 space-y-2">
+        <li>
+          Attendance selfies are stored strictly in <strong>private buckets</strong>
+          (Cloudflare R2 or Supabase Storage fallback) and accessed only via
+          short-lived signed URLs issued to authorized reviewers.
+        </li>
+        <li>
+          Basic movement screening (Google ML Kit) is never treated as certified
+          liveness or used as an automatic basis for salary deductions.
+        </li>
+        <li>
+          Employee requests are restricted to the authorized{" "}
+          <strong>{BRAND.name} Wi-Fi</strong> via the on-premises HTTPS gateway
+          (HMAC-SHA256, nonce replay protection, subnet checks).
+        </li>
+        <li>
+          Full Aadhaar numbers, plaintext passwords, database credentials, and
+          privileged API keys are never collected or embedded in client bundles.
+        </li>
+        <li>{BRAND.legalNotice}</li>
+      </ul>
+    </div>
+  </article>
+</PublicLayout>

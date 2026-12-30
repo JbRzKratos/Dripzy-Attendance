@@ -1,0 +1,51 @@
+{
+  "name": "dripzy-attendance",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/postbuild-privacy.mjs",
+    "preview": "astro preview",
+    "audit:seo": "u1webcore audit dist",
+    "check": "tsc --noEmit",
+    "test": "node --test --test-isolation=none tests/*.test.ts src/modules/*/module.test.ts",
+    "test:modules": "node --test src/modules/*/module.test.ts",
+    "test:backend": "node --test --test-isolation=none tests/*.test.ts",
+    "dev:legacy": "node scripts/dev.ts",
+    "gateway": "node gateway/server.ts"
+  },
+  "dependencies": {
+    "@astrojs/react": "^7.1.11",
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@gravity-ui/icons": "^2.25.0",
+    "@supabase/supabase-js": "^2.121.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "astro": "^7.5.5",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "fflate": "^0.8.4",
+    "jpeg-js": "^0.4.4",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
+    "lucide-react": "^1.96.0",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "u1webcore": "^0.2.5",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "supabase": "^3.8.0",
+    "wrangler": "^4.177.0"
+  }
+}

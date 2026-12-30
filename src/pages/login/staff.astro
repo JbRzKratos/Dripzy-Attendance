@@ -1,0 +1,33 @@
+---
+import PublicLayout from "@layouts/PublicLayout.astro";
+import { BRAND } from "@config/brand";
+---
+
+<PublicLayout
+  title="Employee Sign In · DRIPZY Workforce"
+  description="Employee login gated by the DRIPZY Wi-Fi network gateway."
+  noindex={true}
+>
+  <div class="mx-auto max-w-md surface-card p-8 text-center space-y-5">
+    <img
+      src={BRAND.assets.wordmark}
+      alt={BRAND.name}
+      class="mx-auto h-9 w-auto rounded bg-[#211e19] px-3 py-1.5"
+    />
+    <h1 class="text-2xl font-bold text-[var(--ink-strong)]">Employee Access</h1>
+    <div class="status-warn rounded-xl p-4 text-sm font-medium">
+      {BRAND.wifiPolicyMessage}
+    </div>
+    <p class="text-xs text-muted leading-relaxed">
+      Employee authentication is validated server-side through the on-premises
+      HTTPS cafe gateway (HMAC-SHA256 + single-use nonce + subnet check). Direct
+      browser login outside the authorized network is disabled.
+    </p>
+    <a
+      href="/staff"
+      class="inline-flex items-center justify-center rounded-xl border border-theme px-5 py-2.5 text-sm font-semibold hover:bg-[var(--bg-subtle)]"
+    >
+      Preview Staff Shell
+    </a>
+  </div>
+</PublicLayout>

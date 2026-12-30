@@ -1,0 +1,92 @@
+---
+import OwnerLayout from "@layouts/OwnerLayout.astro";
+import { BRAND } from "@config/brand";
+import { MODULE_DEFINITIONS } from "@config/modules";
+import { StatCard, PageHeader, Badge } from "@components/ui/Surface";
+import { INTEGRATION_REGISTRY } from "@integrations/index";
+---
+
+<OwnerLayout title="Dashboard" description="DRIPZY Owner ERP foundation dashboard.">
+  <div class="space-y-8">
+    <PageHeader
+      eyebrow={`${BRAND.branchDisplay} · ${BRAND.locationDisplay}`}
+      title="Workforce ERP Foundation"
+      description="Live metrics will populate from authenticated REST APIs as each business module is enabled. No dummy employee, attendance, or payroll data is embedded."
+    />
+    <div class="flex flex-wrap gap-3">
+      <a
+        href="/login/owner"
+        class="inline-flex items-center rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] transition"
+      >
+        Owner Sign In (MFA)
+      </a>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard
+        label="Independent Modules"
+        value={String(MODULE_DEFINITIONS.length)}
+        hint="Route shells & contracts ready"
+      />
+      <StatCard
+        label="Active Integrations"
+        value={String(INTEGRATION_REGISTRY.filter((i) => i.status === "active").length)}
+        hint="Supabase Auth MFA + Cloudflare R2"
+      />
+      <StatCard
+        label="Active Employees"
+        value="—"
+        hint="Loaded at runtime via REST API"
+      />
+      <StatCard
+        label="Payroll Policy"
+        value="Locked"
+        hint="Awaiting owner confirmation"
+      />
+    </div>
+
+    <div class="space-y-4">
+      <h2 class="text-lg font-bold text-[var(--ink-strong)]">
+        Module Workspace Shells
+      </h2>
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {MODULE_DEFINITIONS.map((m) => (
+          <a
+            href={m.route}
+            class="surface-card p-5 hover:border-[var(--accent)] transition flex flex-col gap-3"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-text)]">
+                #{String(m.order).padStart(2, "0")} · {m.category}
+              </span>
+              <Badge tone={m.status === "foundation" ? "good" : "warn"}>
+                {m.status}
+              </Badge>
+            </div>
+            <div>
+              <h3 class="font-semibold text-[var(--ink-strong)]">{m.name}</h3>
+              <p class="mt-1 text-xs text-muted leading-relaxed">
+                {m.summary}
+              </p>
+            </div>
+            <div class="mt-auto pt-2 border-t border-theme flex items-center justify-between text-[11px] font-mono text-muted">
+              <span class="truncate">{m.apiPrefix}</span>
+              <span class="text-[var(--accent-text)] font-sans font-semibold shrink-0 ml-2">
+                Open →
+              </span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+
+    <div class="surface-card p-5 sm:p-6">
+      <p class="text-xs text-muted leading-relaxed">
+        <strong class="text-[var(--ink-strong)]">Note:</strong> The previous
+        working local/cloud React preview has been preserved intact in{" "}
+        <code class="font-mono">legacy-dashboard/</code> so nothing was
+        deleted while transitioning to the modular Astro architecture.
+      </p>
+    </div>
+  </div>
+</OwnerLayout>

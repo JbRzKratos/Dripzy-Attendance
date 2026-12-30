@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.astro/
+coverage/
+mobile/build/
+mobile/.dart_tool/
+mobile/.flutter-plugins*
+
+# Environment & secrets (NEVER commit real values)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.pass
+*.secret
+
+# Keys, certificates & signing materials
+*.jks
+*.keystore
+*.pem
+*.key
+*.crt
+*.cer
+*.csr
+*.p12
+**/key.properties
+**/local.properties
+
+# Local runtime state, caches, backups & SDKs
+.local/
+.tools/
+.wrangler/
+supabase/.temp/
+deliverables/
+*.log
+*.tmp
+
+# Android build artifacts
+*.apk
+*.aab
+
+# IDE & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

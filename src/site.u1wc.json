@@ -1,0 +1,13 @@
+{
+  "siteName": "DRIPZY Workforce",
+  "siteUrl": "https://dripzy-workforce-test.dripzy-attendance.workers.dev",
+  "defaultTitle": "DRIPZY Workforce — Attendance & Payroll ERP",
+  "defaultDescription": "Cloud-synchronized attendance, shift scheduling, rotational week-off, leave, advance, and payroll foundation for DRIPZY (Dripzy_Kitchen, Tiruvallur).",
+  "locale": "en_IN",
+  "robots": {
+    "disallow": ["/owner/", "/staff/", "/login/"]
+  },
+  "headers": {
+    "enabled": true
+  }
+}

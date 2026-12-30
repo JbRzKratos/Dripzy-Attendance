@@ -1,0 +1,30 @@
+---
+import OwnerLayout from "@layouts/OwnerLayout.astro";
+import { MODULE_DEFINITIONS, type ModuleDefinition } from "@config/modules";
+import { ModuleShell } from "@components/modules/ModuleShell";
+
+export function getStaticPaths() {
+  return MODULE_DEFINITIONS.map((module) => ({
+    params: { module: module.slug },
+    props: { module },
+  }));
+}
+
+interface Props {
+  module: ModuleDefinition;
+}
+
+const { module } = Astro.props;
+---
+
+<OwnerLayout title={module.name} description={module.summary}>
+  <ModuleShell
+    module={module}
+    contract={{
+      moduleId: module.id,
+      apiPrefix: module.apiPrefix,
+      databaseTables: module.databaseTables,
+      integrations: module.integrations,
+    }}
+  />
+</OwnerLayout>

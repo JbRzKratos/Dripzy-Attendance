@@ -1,0 +1,21 @@
+---
+import StaffLayout from "@layouts/StaffLayout.astro";
+import { PageHeader } from "@components/ui/Surface";
+import { EmptyState } from "@components/ui/Feedback";
+---
+
+<StaffLayout title="Profile" description="Employee profile and in-app notification shell for DRIPZY Staff.">
+  <div class="space-y-6">
+    <PageHeader
+      eyebrow="Account"
+      title="Profile & Notifications"
+      description="Personal profile details and in-app attendance, approval, and payroll notifications load securely at runtime."
+    />
+    <div class="surface-card p-5 sm:p-6">
+      <EmptyState
+        title="Sign in through the DRIPZY gateway"
+        description="Employee identity details are never exposed in public or unauthenticated pages."
+      />
+    </div>
+  </div>
+</StaffLayout>

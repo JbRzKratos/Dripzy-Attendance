@@ -1,0 +1,55 @@
+---
+import PublicLayout from "@layouts/PublicLayout.astro";
+import { BRAND } from "@config/brand";
+---
+
+<PublicLayout
+  title="Sign In · DRIPZY Workforce"
+  description="Choose your DRIPZY Workforce portal."
+  noindex={true}
+>
+  <div class="mx-auto max-w-3xl space-y-6">
+    <div class="text-center space-y-2">
+      <h1 class="text-3xl font-bold text-[var(--ink-strong)]">
+        Choose Your Portal
+      </h1>
+      <p class="text-sm text-muted">
+        Owners and authorized managers can sign in remotely. Employees must
+        connect via the authorized {BRAND.name} Wi-Fi gateway.
+      </p>
+    </div>
+
+    <div class="grid gap-5 md:grid-cols-2">
+      <a
+        href="/login/owner"
+        class="surface-card p-6 hover:border-[var(--accent)] transition space-y-3"
+      >
+        <p class="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">
+          Remote Access · MFA Required
+        </p>
+        <h2 class="text-xl font-bold text-[var(--ink-strong)]">
+          Owner & Admin Login
+        </h2>
+        <p class="text-sm text-muted">
+          Supabase Auth + TOTP Authenticator (AAL2) with 24-hour session cooldown.
+        </p>
+      </a>
+
+      <a
+        href="/login/staff"
+        class="surface-card p-6 hover:border-[var(--accent)] transition space-y-3"
+      >
+        <p class="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">
+          Cafe Network Only
+        </p>
+        <h2 class="text-xl font-bold text-[var(--ink-strong)]">
+          Employee Login
+        </h2>
+        <p class="text-sm text-muted">
+          Staff ID & password validated exclusively through the {BRAND.name} Wi-Fi
+          HTTPS gateway.
+        </p>
+      </a>
+    </div>
+  </div>
+</PublicLayout>

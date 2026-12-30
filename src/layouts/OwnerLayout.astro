@@ -1,0 +1,22 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+import { OwnerShell } from "@components/layout/OwnerShell";
+import { BRAND } from "@config/brand";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<BaseLayout
+  title={`${title} · ${BRAND.productName}`}
+  description={description}
+  noindex={true}
+>
+  <OwnerShell client:load currentPath={Astro.url.pathname} title={title}>
+    <slot />
+  </OwnerShell>
+</BaseLayout>

@@ -1,0 +1,14 @@
+---
+import PublicLayout from "@layouts/PublicLayout.astro";
+import { OwnerLoginForm } from "@components/auth/OwnerLoginForm";
+---
+
+<PublicLayout
+  title="Owner Sign In · DRIPZY Workforce"
+  description="Owner and authorized manager sign in with TOTP MFA."
+  noindex={true}
+>
+  <div class="py-6 sm:py-12">
+    <OwnerLoginForm client:load />
+  </div>
+</PublicLayout>
