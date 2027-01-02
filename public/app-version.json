@@ -1,14 +1,14 @@
 {
-  "staff": {
-    "version": "1.0.8",
-    "build": 9,
-    "downloadUrl": "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Staff-1.0.8.apk",
-    "notes": "Automatic cafe gateway discovery (works on Ethernet, Wi-Fi, and after router IP changes with strict TLS pinning) and automatic mid-shift reconnection."
-  },
-  "owner": {
-    "version": "1.0.5",
-    "build": 6,
-    "downloadUrl": "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Owner-1.0.5.apk",
-    "notes": "Killed-app high-priority FCM push channel, ProGuard keep rules, simple 6-field cafe payroll policy, manual payslip editor & one-step employee + ID proof upload."
-  }
+    "staff":  {
+                  "version":  "1.0.9",
+                  "build":  10,
+                  "downloadUrl":  "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Staff-1.0.9.apk",
+                  "notes":  "Smart Wi-Fi verification: auto-requests permissions, explains exact blocker (GPS off, Precise location off, or Wi-Fi name mismatch) with one-tap Android settings shortcut, and case-insensitive DRIPZY match."
+              },
+    "owner":  {
+                  "version":  "1.0.5",
+                  "build":  6,
+                  "downloadUrl":  "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Owner-1.0.5.apk",
+                  "notes":  "Killed-app high-priority FCM push channel, ProGuard keep rules, simple 6-field cafe payroll policy, manual payslip editor \u0026 one-step employee + ID proof upload."
+              }
 }

@@ -4,7 +4,7 @@ import 'dart:math';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData, rootBundle;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, MethodChannel, rootBundle;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -82,7 +82,10 @@ void main() => runApp(
 
 const blocked =
     'Please connect to the authorized DRIPZY Wi-Fi network to access the staff application.';
-const int kStaffBuild = 9;
+const int kStaffBuild = 10;
+const MethodChannel _settingsChannel = MethodChannel(
+  'in.dripzy.workforce/settings',
+);
 const String _kDeviceKey = 'dripzy_staff_device';
 const String _kTokenKey = 'dripzy_staff_token';
 const String _kCodeKey = 'dripzy_staff_code';
@@ -152,7 +155,7 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
   bool verified = false, busy = false, checking = false;
   int tab = 0, epoch = 0;
   Json? data;
-  String token = '', message = '', kind = 'Week off';
+  String token = '', message = '', kind = 'Week off', _wifiFixAction = '';
   String updateVersion = '', updateUrl = '', updateNotes = '';
 
   @override
@@ -355,17 +358,61 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     });
   }
 
-  Future<bool> network() async {
+  Future<bool> network() async => (await _diagnoseNetwork()) == null;
+
+  /// Returns null when the phone is strictly verified on the authorized cafe Wi-Fi.
+  /// Otherwise returns a plain-English reason and sets [_wifiFixAction].
+  Future<String?> _diagnoseNetwork() async {
     final target = Uri.tryParse(endpoint.text.trim());
-    return target != null &&
-        target.scheme == 'https' &&
-        target.host.isNotEmpty &&
-        target.userInfo.isEmpty &&
-        wifi.text.isNotEmpty &&
-        (await Connectivity().checkConnectivity()).contains(
-          ConnectivityResult.wifi,
-        ) &&
-        (await NetworkInfo().getWifiName())?.replaceAll('"', '') == wifi.text;
+    if (target == null ||
+        target.scheme != 'https' ||
+        target.host.isEmpty ||
+        target.userInfo.isNotEmpty ||
+        wifi.text.trim().isEmpty) {
+      _wifiFixAction = '';
+      return 'Gateway address is missing. Contact the owner.';
+    }
+    final conn = await Connectivity().checkConnectivity();
+    if (!conn.contains(ConnectivityResult.wifi)) {
+      _wifiFixAction = 'wifi';
+      return 'Not connected to Wi-Fi. Connect to "${wifi.text.trim()}" Wi-Fi first.';
+    }
+    final perm = await Permission.locationWhenInUse.status;
+    if (!perm.isGranted) {
+      _wifiFixAction = 'app';
+      return 'Allow Location permission (with Precise location ON) so Android can verify "${wifi.text.trim()}" Wi-Fi.';
+    }
+    final svc = await Permission.locationWhenInUse.serviceStatus;
+    if (svc != ServiceStatus.enabled) {
+      _wifiFixAction = 'gps';
+      return 'Location (GPS) is turned OFF. Turn it ON so Android can read the "${wifi.text.trim()}" Wi-Fi name.';
+    }
+    final rawName = await NetworkInfo().getWifiName();
+    final detected = (rawName ?? '').replaceAll('"', '').trim();
+    if (detected.isEmpty || detected.toLowerCase() == '<unknown ssid>') {
+      _wifiFixAction = 'app';
+      return 'Android hid the Wi-Fi name. Enable "Use precise location" for Dripzy Staff and make sure Location (GPS) is ON.';
+    }
+    if (detected.toLowerCase() != wifi.text.trim().toLowerCase()) {
+      _wifiFixAction = 'wifi';
+      return 'Connected to "$detected". Please switch to "${wifi.text.trim()}" Wi-Fi.';
+    }
+    _wifiFixAction = '';
+    return null;
+  }
+
+  Future<void> _openFixSetting() async {
+    try {
+      if (_wifiFixAction == 'gps') {
+        await _settingsChannel.invokeMethod('openLocationSettings');
+      } else if (_wifiFixAction == 'wifi') {
+        await _settingsChannel.invokeMethod('openWifiSettings');
+      } else if (_wifiFixAction == 'app') {
+        await openAppSettings();
+      }
+    } catch (_) {
+      await openAppSettings();
+    }
   }
 
   Future<http.Client> _httpClient() async {
@@ -1325,16 +1372,23 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
               field(endpoint, 'HTTPS gateway URL'),
             ],
             button('Verify connection', () async {
-              if (!await Permission.locationWhenInUse.request().isGranted) {
-                throw 'Location permission is required to check the Wi-Fi name.';
+              final perm = await Permission.locationWhenInUse.request();
+              if (!perm.isGranted) {
+                if (mounted) setState(() => _wifiFixAction = 'app');
+                throw perm.isPermanentlyDenied
+                    ? 'Location permission is blocked. Tap "Open App Permissions" below and allow Location (Precise).'
+                    : 'Allow Location permission (Precise) so Android can verify the ${wifi.text.trim()} Wi-Fi name.';
               }
               await Permission.notification.request();
-              if (!await network()) throw blocked;
+              final reason = await _diagnoseNetwork();
+              if (reason != null) throw reason;
               final foundUrl = await _resolveGateway();
               if (foundUrl == null) {
-                throw 'Could not find the DRIPZY Cafe Gateway on this Wi-Fi. Make sure the cafe PC is turned on and connected to the same DRIPZY router.';
+                if (mounted) setState(() => _wifiFixAction = '');
+                throw 'DRIPZY Wi-Fi verified, but could not reach the Cafe PC Gateway. Make sure the cafe PC is on and connected to the same DRIPZY router.';
               }
               verified = true;
+              _wifiFixAction = '';
               if (token.isNotEmpty) {
                 try {
                   await refresh();
@@ -1343,6 +1397,26 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
                 }
               }
             }, icon: Icons.wifi),
+            if (_wifiFixAction.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _openFixSetting,
+                icon: Icon(
+                  _wifiFixAction == 'gps'
+                      ? Icons.location_on
+                      : _wifiFixAction == 'wifi'
+                      ? Icons.wifi
+                      : Icons.settings,
+                ),
+                label: Text(
+                  _wifiFixAction == 'gps'
+                      ? 'Turn on Location (GPS)'
+                      : _wifiFixAction == 'wifi'
+                      ? 'Open Wi-Fi Settings'
+                      : 'Open App Permissions',
+                ),
+              ),
+            ],
           ] else ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 10),

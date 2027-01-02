@@ -113,7 +113,8 @@ $localMeta.$Flavor.version = $Version
 $localMeta.$Flavor.build = $Build
 $localMeta.$Flavor.downloadUrl = "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/$apkName"
 $localMeta.$Flavor.notes = $Notes
-$localMeta | ConvertTo-Json -Depth 5 | Set-Content -Path $verJsonPath -Encoding UTF8
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($verJsonPath, ($localMeta | ConvertTo-Json -Depth 5), $utf8NoBom)
 
 Copy-Item $verJsonPath (Join-Path $root ".local\prod-site\app-version.json") -Force
 Copy-Item $verJsonPath (Join-Path $root ".local\staging-site\app-version.json") -Force
