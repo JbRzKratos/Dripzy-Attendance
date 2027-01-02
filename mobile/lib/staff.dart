@@ -82,7 +82,7 @@ void main() => runApp(
 
 const blocked =
     'Please connect to the authorized DRIPZY Wi-Fi network to access the staff application.';
-const int kStaffBuild = 10;
+const int kStaffBuild = 11;
 const MethodChannel _settingsChannel = MethodChannel(
   'in.dripzy.workforce/settings',
 );

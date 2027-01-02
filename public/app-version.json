@@ -1,9 +1,9 @@
 {
     "staff":  {
-                  "version":  "1.0.9",
-                  "build":  10,
-                  "downloadUrl":  "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Staff-1.0.9.apk",
-                  "notes":  "Smart Wi-Fi verification: auto-requests permissions, explains exact blocker (GPS off, Precise location off, or Wi-Fi name mismatch) with one-tap Android settings shortcut, and case-insensitive DRIPZY match."
+                  "version":  "1.0.10",
+                  "build":  11,
+                  "downloadUrl":  "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Staff-1.0.10.apk",
+                  "notes":  "Paired with fresh clean 10-year DRIPZY-Cafe-CA gateway installer (auto-LAN Ethernet \u0026 Wi-Fi + silent background boot)."
               },
     "owner":  {
                   "version":  "1.0.5",
