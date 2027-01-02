@@ -39,6 +39,49 @@ export const shiftSettings: Field[] = shifts.map(([k, label, type]) => [
   label,
   type === "number" ? "number?" : type,
 ]);
+export const simplePolicies: Field[] = [
+  ["divisor", "Monthly salary basis", ["Calendar", "Fixed"], "Calendar"],
+  ["off", "Rotational week off", ["Paid", "Unpaid"], "Paid"],
+  ["overtime", "Overtime pay", ["None", "Daily"], "None"],
+  ["otRate", "OT rate % (only if Daily)", "number?", 0],
+  ["rounding", "Round net salary to nearest", ["Rupee", "Paise"], "Rupee"],
+];
+
+export function buildSimplePolicySettings(v: Data) {
+  const overtime = v.overtime === "Daily" ? "Daily" : "None";
+  const divisor = v.divisor === "Fixed" ? "Fixed" : "Calendar";
+  return {
+    cycle: 1,
+    credit: 1,
+    divisor,
+    ...(divisor === "Fixed" ? { fixed: 30 } : {}),
+    proration: "Calendar",
+    off: v.off === "Unpaid" ? "Unpaid" : "Paid",
+    paid: "Paid",
+    unpaid: "Unpaid",
+    absence: "One day",
+    half: "Half day",
+    hours: 480,
+    full: 420,
+    halfMin: 240,
+    weekly: 48,
+    rest: 10,
+    early: "Review",
+    overnight: "Start date",
+    overtime,
+    otRate: overtime === "Daily" ? Math.max(1, Number(v.otRate || 100)) : 0,
+    advances: "Scheduled",
+    limit: 100,
+    allowance: "Per cycle",
+    bonus: "Manual",
+    rounding: v.rounding === "Paise" ? "Paise" : "Rupee",
+    statutory: "None",
+    holidays: "None",
+    leave: "Manual",
+    review: "Confirmed",
+  };
+}
+
 export const policies: Field[] = [
   ["cycle", "Cycle start day · 1–28", "number"],
   ["credit", "Credit day · 1–31", "number"],
@@ -164,7 +207,7 @@ export function Form({
         })}
       </div>
       {err && <p role="alert">{err}</p>}
-      <div className="actions">
+      <div className="actions" style={{ flexWrap: "wrap" }}>
         {children}
         <button className="primary" disabled={busy}>
           {busy ? "Saving…" : button}

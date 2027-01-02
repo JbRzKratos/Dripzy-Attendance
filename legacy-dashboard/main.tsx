@@ -34,7 +34,8 @@ import {
   Form,
   Setup,
   shifts,
-  policies,
+  simplePolicies,
+  buildSimplePolicySettings,
   headcount,
   cafeHours,
   shiftSettings,
@@ -46,6 +47,7 @@ import {
   cloud,
   local,
   rupees,
+  paise,
   date,
   time,
   markMfaVerified,
@@ -253,6 +255,172 @@ function table(
     </div>
   );
 }
+const prevMonthStart = (todayStr: string) => {
+  const [y, m] = todayStr.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 2, 1));
+  return dt.toISOString().slice(0, 10);
+};
+const toRupeeInput = (p: any) =>
+  p == null ? "0" : (Number(p) / 100).toFixed(2).replace(/\.00$/, "");
+
+function PayslipEditor({
+  row,
+  empName,
+  onSave,
+}: {
+  row: Data;
+  empName: string;
+  onSave: (payload: Data) => Promise<void>;
+}) {
+  const d = row.details || {};
+  const [pos, setPos] = useState(String(d.position || ""));
+  const [days, setDays] = useState(String(d.days ?? 30));
+  const [sched, setSched] = useState(String(d.scheduled ?? 26));
+  const [pres, setPres] = useState(String(d.present ?? 0));
+  const [offs, setOffs] = useState(String(d.offs ?? 0));
+  const [paidL, setPaidL] = useState(String(d.paid ?? 0));
+  const [unpaidL, setUnpaidL] = useState(String(d.unpaid ?? 0));
+  const [abs, setAbs] = useState(String(d.absent ?? 0));
+  const [half, setHalf] = useState(String(d.half ?? 0));
+
+  const [contract, setContract] = useState(toRupeeInput(d.contract ?? d.gross));
+  const [gross, setGross] = useState(toRupeeInput(d.gross));
+  const [allowance, setAllowance] = useState(toRupeeInput(d.allowance));
+  const [ot, setOt] = useState(toRupeeInput(d.ot));
+  const [bonus, setBonus] = useState(toRupeeInput(d.bonus));
+  const [deduction, setDeduction] = useState(toRupeeInput(d.deduction));
+  const [advance, setAdvance] = useState(toRupeeInput(d.advance));
+  const [statutory, setStatutory] = useState(toRupeeInput(d.statutory));
+  const [adjustment, setAdjustment] = useState(toRupeeInput(d.adjustment));
+  const [why, setWhy] = useState("Manual review adjustment");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const safeP = (val: string) => {
+    const n = Number(val || 0);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : 0;
+  };
+  const liveNet =
+    safeP(gross) +
+    safeP(allowance) +
+    safeP(ot) +
+    safeP(bonus) -
+    safeP(deduction) -
+    safeP(advance) -
+    safeP(statutory) -
+    safeP(adjustment);
+
+  const numInput = (label: string, val: string, set: (s: string) => void) => (
+    <label>
+      {label}
+      <input
+        type="text"
+        inputMode="decimal"
+        value={val}
+        onChange={(e) => set(e.target.value)}
+      />
+    </label>
+  );
+
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setErr("");
+        try {
+          if (!why.trim()) throw Error("Enter a short reason for this edit.");
+          if (liveNet < 0) throw Error("Net salary cannot be negative.");
+          await onSave({
+            period: row.period,
+            employee: row.employee,
+            position: pos,
+            days: Number(days || 0),
+            scheduled: Number(sched || 0),
+            present: Number(pres || 0),
+            offs: Number(offs || 0),
+            paid: Number(paidL || 0),
+            unpaid: Number(unpaidL || 0),
+            absent: Number(abs || 0),
+            half: Number(half || 0),
+            contract: paise(contract || "0"),
+            gross: paise(gross || "0"),
+            allowance: paise(allowance || "0"),
+            ot: paise(ot || "0"),
+            bonus: paise(bonus || "0"),
+            deduction: paise(deduction || "0"),
+            advance: paise(advance || "0"),
+            statutory: paise(statutory || "0"),
+            adjustment: paise(adjustment || "0"),
+            reason: why.trim(),
+          });
+        } catch (ex) {
+          setErr((ex as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <p style={{ marginTop: 4 }}>
+        Edit any field for <b>{empName}</b> ({row.start} to {row.end}). Net pay updates live and appears on the official PDF.
+      </p>
+      <div
+        style={{
+          background: "#181410",
+          color: "#fff",
+          padding: "14px 18px",
+          borderRadius: 12,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          margin: "12px 0",
+          border: "1px solid #efb243",
+        }}
+      >
+        <span style={{ fontSize: 12, color: "#efb243", fontWeight: 700 }}>
+          LIVE NET SALARY
+        </span>
+        <strong style={{ fontSize: 22, color: liveNet < 0 ? "#ff8787" : "#ffc85f" }}>
+          {rupees(liveNet)}
+        </strong>
+      </div>
+      <div className="fields" style={{ margin: "12px 0" }}>
+        <label>
+          Role / Designation
+          <input value={pos} onChange={(e) => setPos(e.target.value)} />
+        </label>
+        {numInput("Monthly Base Rate ₹", contract, setContract)}
+        {numInput("Earned Base Salary ₹", gross, setGross)}
+        {numInput("Allowance ₹", allowance, setAllowance)}
+        {numInput("Overtime Pay ₹", ot, setOt)}
+        {numInput("Bonus / Extra Pay ₹", bonus, setBonus)}
+        {numInput("Unpaid Leave / Absence Ded ₹", deduction, setDeduction)}
+        {numInput("Advance Repayment ₹", advance, setAdvance)}
+        {numInput("Statutory Deduction ₹", statutory, setStatutory)}
+        {numInput("Other Deduction ₹", adjustment, setAdjustment)}
+        {numInput("Cycle Days", days, setDays)}
+        {numInput("Scheduled Days", sched, setSched)}
+        {numInput("Present Days", pres, setPres)}
+        {numInput("Paid Week Off Days", offs, setOffs)}
+        {numInput("Paid Leave Days", paidL, setPaidL)}
+        {numInput("Unpaid Leave Days", unpaidL, setUnpaidL)}
+        {numInput("Absent Days", abs, setAbs)}
+        {numInput("Half Days", half, setHalf)}
+        <label style={{ gridColumn: "1 / -1" }}>
+          Reason for manual edit
+          <input value={why} onChange={(e) => setWhy(e.target.value)} required />
+        </label>
+      </div>
+      {err && <p role="alert">{err}</p>}
+      <div className="actions">
+        <button className="primary" disabled={busy}>
+          {busy ? "Saving…" : "Save payslip changes"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function App() {
   const [logged, login] = useState(local),
     [checkingSession, setCheckingSession] = useState(!local),
@@ -462,26 +630,131 @@ function App() {
   const mins = (value: number | null) =>
     value == null ? "Not set" : value + " min";
   function employeeForm(e?: Data) {
-    edit(
-      e ? "Edit employee" : "Add employee",
-      "employee",
-      [
-        ["name", "Full name"],
-        ["phone", "Phone", "tel"],
-        ["email", "Email", "email?"],
-        ["position", "Position"],
-        ["department", "Department", "text?"],
-        ["employment", "Employment type"],
-        ...(!e ? [["day", "Joining date", "date", today] as Field] : []),
-        shift,
-        ["emergency", "Emergency contact", "text?"],
-        ["address", "Address if needed", "text?"],
-        ["kind", "Verification type", "text?"],
-        ["last_four", "ID last four digits only", "text?"],
-        ["verified", "Verified", ["false", "true"], "false"],
-      ],
-      { ...e, ...e?.identity, shiftId: e?.shift },
-      e ? { employee: e.id } : {},
+    const existingDocs = e
+      ? ((db as any).documents || []).filter((d: Data) => d.employee === e.id)
+      : [];
+    const defaultSalaryDay = e ? today : today;
+    open(
+      e ? "Edit employee · " + e.name : "Add employee",
+      <Form
+        fields={[
+          ["name", "Full name"],
+          ["phone", "Phone", "tel"],
+          ["position", "Role (e.g. Chef, Barista, Counter)"],
+          shift,
+          ...(!e ? [["day", "Joining date", "date", defaultSalaryDay] as Field] : []),
+          ["basis", "Pay basis", ["Monthly", "Daily"], e?.salary?.basis || "Monthly"],
+          ["base", "Salary ₹", "money?"],
+          ["emergency", "Emergency contact (name & phone)", "text?"],
+          ["address", "Address (optional)", "text?"],
+          [
+            "kind",
+            "ID type",
+            ["Aadhaar", "PAN", "Driving Licence", "Voter ID", "Passport", "Other"],
+            e?.identity?.kind || "Aadhaar",
+          ],
+          ["last_four", "ID last 4 digits only", "text?"],
+        ]}
+        initial={{
+          name: e?.name ?? "",
+          phone: e?.phone ?? "",
+          position: e?.position ?? "",
+          shiftId: e?.shift ?? roster[0]?.id ?? "",
+          basis: e?.salary?.basis || "Monthly",
+          base: e?.salary?.base != null ? toRupeeInput(e.salary.base) : "",
+          emergency: e?.identity?.emergency ?? "",
+          address: e?.identity?.address ?? "",
+          kind: e?.identity?.kind || "Aadhaar",
+          last_four: e?.identity?.last_four ?? "",
+        }}
+        button={e ? "Save employee" : "Add employee"}
+        save={async (v) => {
+          const idInput = document.getElementById(
+            "dripzy-emp-id-file",
+          ) as HTMLInputElement | null;
+          const idFile = idInput?.files?.[0];
+          if (idFile) {
+            if (idFile.size > 2097152) {
+              throw Error("ID image must be 2 MB or smaller.");
+            }
+            if (!["image/jpeg", "image/png", "application/pdf"].includes(idFile.type)) {
+              throw Error("ID file must be JPG, PNG, or PDF.");
+            }
+          }
+          if (v.last_four && !/^[0-9]{4}$/.test(String(v.last_four).trim())) {
+            throw Error("Enter exactly the last 4 digits of the ID (privacy protection).");
+          }
+          const saved = await api("employee", {
+            ...(e ? { employee: e.id } : {}),
+            name: v.name,
+            phone: v.phone,
+            email: e?.email || "",
+            position: v.position,
+            department: e?.department || "Cafe",
+            employment: e?.employment || "Full-time",
+            ...(!e ? { day: v.day } : {}),
+            shiftId: v.shiftId,
+            emergency: v.emergency || "",
+            address: v.address || "",
+            kind: v.kind || "Aadhaar",
+            last_four: v.last_four ? String(v.last_four).trim() : "",
+            verified: idFile || existingDocs.length > 0 || e?.identity?.verified ? "true" : "false",
+          });
+          const eid = e?.id || saved?.employee;
+          if (!eid) throw Error("Could not save employee ID.");
+          // Save salary in the same step when provided (new employee or edited salary).
+          if (v.base && Number(v.base) > 0) {
+            const salDay = e ? today : v.day || today;
+            const changed =
+              !e?.salary ||
+              Number(e.salary.base) !== Number(v.base) ||
+              e.salary.basis !== v.basis;
+            if (changed) {
+              await api("salary", {
+                employee: eid,
+                day: salDay,
+                basis: v.basis || "Monthly",
+                base: Number(v.base),
+                allowance: Number(e?.salary?.allowance || 0),
+              });
+            }
+          }
+          // Upload ID image / PDF directly to private cloud storage (R2 / Supabase).
+          if (idFile) {
+            const dataUrl = await new Promise<string>((resolve, reject) => {
+              const r = new FileReader();
+              r.onload = () => resolve(String(r.result));
+              r.onerror = () => reject(r.error);
+              r.readAsDataURL(idFile);
+            });
+            await api("upload_document", {
+              employee: eid,
+              kind: "ID proof",
+              filename: idFile.name,
+              mime: idFile.type,
+              data: dataUrl.split(",")[1] || "",
+            });
+          }
+          await load();
+          modal(null);
+        }}
+      >
+        <div style={{ width: "100%", marginBottom: 8 }}>
+          <label>
+            ID proof image / PDF — stored safely in private cloud (max 2 MB)
+            <input
+              id="dripzy-emp-id-file"
+              type="file"
+              accept="image/jpeg,image/png,application/pdf"
+            />
+          </label>
+          {existingDocs.length > 0 && (
+            <small style={{ display: "block", marginTop: 6, color: "#0f8f63" }}>
+              {existingDocs.length} document{existingDocs.length === 1 ? "" : "s"} safely stored in cloud. Use <b>Docs</b> button to view or delete.
+            </small>
+          )}
+        </div>
+      </Form>,
     );
   }
   function manager(m?: Data) {
@@ -941,29 +1214,58 @@ function App() {
           }
         : r,
     );
-  function estimate() {
-    const fields: Field[] = [["day", "Cycle starts", "date"]];
-    for (const e of employees)
-      fields.push(
-        [e.id + "b", e.name + " · bonus ₹", "money"],
-        [e.id + "s", e.name + " · statutory ₹", "money"],
-        [e.id + "a", e.name + " · other deduction ₹", "money"],
-        [e.id + "c", e.name + " · verified", ["yes"]],
-      );
-    edit("Estimate payroll", "estimate", fields, {}, {}, (v) => ({
-      day: v.day,
-      inputs: Object.fromEntries(
-        employees.map((e: Data) => [
-          e.id,
-          {
-            bonus: v[e.id + "b"],
-            statutory: v[e.id + "s"],
-            adjustment: v[e.id + "a"],
-            checked: v[e.id + "c"],
-          },
-        ]),
-      ),
-    }));
+  function simplePolicyModal() {
+    const defaultStart = today.slice(0, 7) + "-01";
+    open(
+      "Simple Cafe Payroll Policy",
+      <>
+        <p>
+          <b>Pay date:</b> 1st of every month · <b>Paid leave:</b> No deduction ·{" "}
+          <b>Unpaid leave / absence:</b> 1 day deducted · <b>Half day:</b> 0.5 day deducted ·{" "}
+          <b>Shifts:</b> Rotational shifts supported. Every single payslip field stays manually editable before you click <b>Payroll OK</b>.
+        </p>
+        <Form
+          fields={[
+            ["day", "Effective from", "date", defaultStart],
+            ...simplePolicies,
+          ]}
+          button="Save simple policy"
+          save={async (v) => {
+            await api("policy", {
+              day: v.day,
+              settings: buildSimplePolicySettings(v),
+            });
+            await load();
+            modal(null);
+          }}
+        />
+      </>,
+    );
+  }
+  function quickPayroll() {
+    const defaultMonth = prevMonthStart(today);
+    open(
+      "Run Monthly Payroll",
+      <>
+        <p>
+          Calculates salary for every active staff member with a salary set, using paid week offs, rotational shifts, unpaid leaves, and advances. You can edit any field manually before approving &amp; pushing PDFs to the Staff app.
+        </p>
+        <Form
+          fields={[["day", "Payroll month (1st date)", "date", defaultMonth]]}
+          button="Calculate payroll"
+          save={async (v) => {
+            const res = await api("quick_payroll", { day: v.day });
+            await load();
+            modal(null);
+            if (Array.isArray(res?.skipped) && res.skipped.length > 0) {
+              fail(
+                `Calculated ${res.employees} staff. Skipped (no salary set): ${res.skipped.map((s: Data) => s.name).join(", ")}.`,
+              );
+            }
+          }}
+        />
+      </>,
+    );
   }
   const menuItems = pages.map((s, i) => {
     const Icon = icons[i];
@@ -1260,15 +1562,22 @@ function App() {
             <article>
               {filters(employees)}
               {table(
-                ["Staff ID", "Name", "Role", "Shift", "Joined", "Status", ""],
-                employees.filter(match).map((e: Data) => [
-                  e.code,
-                  staffBadge(e.name),
-                  e.position,
-                  select(roster)[e.shift],
-                  e.joined,
-                  badge(e.status),
-                  owner && (
+                ["Staff ID", "Name", "Role", "Salary", "Shift", "ID Proof", "Status", ""],
+                employees.filter(match).map((e: Data) => {
+                  const docCount = ((db as any).documents || []).filter(
+                    (d: Data) => d.employee === e.id,
+                  ).length;
+                  return [
+                    e.code,
+                    staffBadge(e.name),
+                    e.position,
+                    e.salary
+                      ? `${rupees(e.salary.base)} / ${e.salary.basis === "Daily" ? "day" : "mo"}`
+                      : "Not set",
+                    select(roster)[e.shift],
+                    docCount > 0 ? badge(`${docCount} stored`) : e.identity?.last_four ? `•••• ${e.identity.last_four}` : "—",
+                    badge(e.status),
+                    owner && (
                     <div className="inline">
                       {act("Edit", () => employeeForm(e))}
                       {act("Docs", () => docsModal(e))}
@@ -1347,7 +1656,8 @@ function App() {
                       )}
                     </div>
                   ),
-                ]),
+                  ];
+                }),
               )}
             </article>
           )}
@@ -1658,15 +1968,16 @@ function App() {
               {page === 6 && (
                 <article>
                   {title(
-                    "Pay periods",
+                    "Pay periods · Payroll date: 1st of every month",
                     owner &&
-                      versions.length > 0 &&
-                      act("Estimate payroll", estimate, true),
+                      (versions.length > 0
+                        ? act("Run Monthly Payroll", quickPayroll, true)
+                        : act("Set Simple Policy", simplePolicyModal, true)),
                   )}
                   {!versions.length ? (
                     <div className="empty">
                       <LockKeyhole />
-                      Confirm payroll policies in Settings first.
+                      Set up your 1-minute simple cafe payroll policy (paid week off, unpaid leave, monthly cycle) to get started.
                     </div>
                   ) : (
                     table(
@@ -1680,14 +1991,17 @@ function App() {
                             {r.stage === "Draft"
                               ? (
                                   <>
-                                    {act("Approve", () =>
-                                      edit(
-                                        "Approve and lock period",
-                                        "approve",
-                                        [reason],
-                                        {},
-                                        { id: r.period },
-                                      ),
+                                    {act(
+                                      "Payroll OK · Push to Staff",
+                                      () =>
+                                        edit(
+                                          "Confirm Payroll OK & push payslips to Staff app",
+                                          "approve",
+                                          [["reason", "Approval note (optional if reviewed)", "text", "Approved for payment"]],
+                                          {},
+                                          { id: r.period },
+                                        ),
+                                      "approve",
                                     )}
                                     {remove(
                                       "Delete",
@@ -1741,13 +2055,33 @@ function App() {
                   ],
                   payroll.map((r: Data, i: number) => [
                     r.start,
-                    staff(r.employee),
+                    staffBadge(staff(r.employee)),
                     rupees(r.details.gross),
                     rupees(r.details.deduction),
                     rupees(r.details.advance),
-                    rupees(r.net),
-                    badge(r.stage),
+                    <b>{rupees(r.net)}</b>,
                     <div className="inline">
+                      {badge(r.stage)}
+                      {r.details.needsReview && badge("Review")}
+                      {r.details.manualOverride && badge("Edited")}
+                    </div>,
+                    <div className="inline">
+                      {owner &&
+                        r.stage === "Draft" &&
+                        act("Edit", () =>
+                          open(
+                            `Edit payslip · ${staff(r.employee)}`,
+                            <PayslipEditor
+                              row={r}
+                              empName={staff(r.employee)}
+                              onSave={async (payload) => {
+                                await api("override_calculation", payload);
+                                await load();
+                                modal(null);
+                              }}
+                            />,
+                          ),
+                        )}
                       {act("Details", () =>
                         open(
                           "Breakdown · " + staff(r.employee),
@@ -1782,6 +2116,7 @@ function App() {
                         const emp = employees.find(
                           (e: Data) => e.id === r.employee,
                         );
+                        const det = r.details || {};
                         const empDays = days.filter(
                           (d: Data) =>
                             d.employee === r.employee &&
@@ -1789,13 +2124,15 @@ function App() {
                             d.day <= r.end,
                         );
                         const cycleDays =
-                          Math.max(
+                          det.days ??
+                          (Math.max(
                             0,
                             Math.round(
                               (Date.parse(r.end) - Date.parse(r.start)) /
                                 86400000,
                             ) + 1,
-                          ) || undefined;
+                          ) ||
+                            undefined);
                         const outstandingAdvance = advances
                           .filter((a: Data) => a.employee === r.employee)
                           .reduce(
@@ -1810,35 +2147,46 @@ function App() {
                               period: r.start,
                               periodEnd: r.end,
                               code: emp?.code,
-                              position: emp?.position,
+                              position: det.position || emp?.position,
                               joined: emp?.joined,
-                              basis: emp?.salary?.basis || "Monthly",
+                              basis: det.basis || emp?.salary?.basis || "Monthly",
                               branch: branch.name,
                               address: branch.address,
                               days: cycleDays,
-                              scheduled: empDays.length
-                                ? empDays.filter((d: Data) => !d.off_kind).length
-                                : undefined,
-                              present: empDays.length
-                                ? empDays.filter((d: Data) =>
-                                    /Present|Late|Early|Manual/.test(d.status),
-                                  ).length
-                                : undefined,
-                              weekOff: empDays.length
-                                ? empDays.filter(
-                                    (d: Data) => d.off_kind === "Week off",
-                                  ).length
-                                : undefined,
-                              leave: empDays.length
-                                ? empDays.filter((d: Data) =>
-                                    String(d.status).includes("leave"),
-                                  ).length
-                                : undefined,
-                              absent: empDays.length
-                                ? empDays.filter((d: Data) =>
-                                    String(d.status).includes("bsen"),
-                                  ).length
-                                : undefined,
+                              scheduled:
+                                det.scheduled ??
+                                (empDays.length
+                                  ? empDays.filter((d: Data) => !d.off_kind).length
+                                  : undefined),
+                              present:
+                                det.present ??
+                                (empDays.length
+                                  ? empDays.filter((d: Data) =>
+                                      /Present|Late|Early|Manual/.test(d.status),
+                                    ).length
+                                  : undefined),
+                              weekOff:
+                                det.offs ??
+                                (empDays.length
+                                  ? empDays.filter(
+                                      (d: Data) => d.off_kind === "Week off",
+                                    ).length
+                                  : undefined),
+                              leave:
+                                det.paid != null || det.unpaid != null
+                                  ? Number(det.paid || 0) + Number(det.unpaid || 0)
+                                  : empDays.length
+                                    ? empDays.filter((d: Data) =>
+                                        String(d.status).includes("leave"),
+                                      ).length
+                                    : undefined,
+                              absent:
+                                det.absent ??
+                                (empDays.length
+                                  ? empDays.filter((d: Data) =>
+                                      String(d.status).includes("bsen"),
+                                    ).length
+                                  : undefined),
                               outstandingAdvance,
                             },
                           ],
@@ -2070,30 +2418,34 @@ function App() {
               <article>
                 {title(
                   "Payroll policies",
-                  act(
-                    "New policy",
-                    () =>
-                      edit(
-                        "Confirm payroll policy",
-                        "policy",
-                        [["day", "Effective date", "date"], ...policies],
-                        {},
-                        {},
-                        ({ day, ...settings }) => ({ day, settings }),
-                      ),
-                    true,
-                  ),
+                  act("New simple policy", simplePolicyModal, true),
                 )}
                 {table(
-                  ["Effective from", "Confirmed", ""],
+                  ["Effective from", "Salary days", "Week off", "Overtime", "Rounding", ""],
                   versions.map((r: Data) => [
                     r.effective,
-                    time(r.confirmed_at),
+                    r.settings.divisor === "Fixed"
+                      ? `Fixed (${r.settings.fixed ?? 30}d)`
+                      : r.settings.divisor,
+                    r.settings.off,
+                    r.settings.overtime === "Daily"
+                      ? `Daily (${r.settings.otRate}%)`
+                      : "None",
+                    r.settings.rounding,
                     <div className="inline">
                       {act("View", () =>
                         open(
-                          "Confirmed policy",
-                          <pre>{JSON.stringify(r.settings, null, 2)}</pre>,
+                          "Payroll policy · " + r.effective,
+                          <dl>
+                            <div><dt>Pay date</dt><dd>1st of every month</dd></div>
+                            <div><dt>Monthly basis</dt><dd>{r.settings.divisor}{r.settings.fixed ? ` (${r.settings.fixed} days)` : ""}</dd></div>
+                            <div><dt>Rotational week off</dt><dd>{r.settings.off}</dd></div>
+                            <div><dt>Paid leave</dt><dd>No deduction</dd></div>
+                            <div><dt>Unpaid leave / absence</dt><dd>1 day deducted</dd></div>
+                            <div><dt>Half day</dt><dd>0.5 day deducted</dd></div>
+                            <div><dt>Overtime</dt><dd>{r.settings.overtime}{r.settings.overtime === "Daily" ? ` (${r.settings.otRate}%)` : ""}</dd></div>
+                            <div><dt>Rounding</dt><dd>{r.settings.rounding}</dd></div>
+                          </dl>,
                         ),
                       )}
                       {remove(
@@ -2104,7 +2456,7 @@ function App() {
                       )}
                     </div>,
                   ]),
-                  "Payroll is locked until a policy is confirmed.",
+                  "Set your simple cafe payroll policy to enable monthly payroll.",
                 )}
               </article>
             </>

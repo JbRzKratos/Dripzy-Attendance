@@ -1,14 +1,14 @@
 {
   "staff": {
-    "version": "1.0.6",
-    "build": 7,
-    "downloadUrl": "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Staff-1.0.6.apk",
-    "notes": "Firebase Cloud Messaging (closed-app push notifications), official DRIPZY A4 Payslip PDF download, espresso/gold UI refresh, cancel pending requests, advance history, change password, exact In/Out times, Draft payslips hidden & selfie oval guide."
+    "version": "1.0.7",
+    "build": 8,
+    "downloadUrl": "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Staff-1.0.7.apk",
+    "notes": "Simple cafe payroll payslips (role, paid week off, unpaid leave, manual edits synced identically on PDF), cafe lighting selfie tuning, killed-app high-priority FCM push channel & R8 keep rules."
   },
   "owner": {
-    "version": "1.0.4",
-    "build": 5,
-    "downloadUrl": "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Owner-1.0.4.apk",
-    "notes": "Firebase Cloud Messaging (closed-app push notifications), native PDF/CSV/Excel download & share right inside the app, dark espresso biometric lock screen & manual Check for updates."
+    "version": "1.0.5",
+    "build": 6,
+    "downloadUrl": "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Owner-1.0.5.apk",
+    "notes": "Killed-app high-priority FCM push channel, ProGuard keep rules, simple 6-field cafe payroll policy, manual payslip editor & one-step employee + ID proof upload."
   }
 }

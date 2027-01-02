@@ -12,7 +12,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import 'push_service.dart';
 
-const int kOwnerBuild = 5;
+const int kOwnerBuild = 6;
 const Duration kRelockGrace = Duration(seconds: 60);
 const String kOwnerUpdateCheckUrl = String.fromEnvironment(
   'UPDATE_CHECK_URL',

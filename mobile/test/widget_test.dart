@@ -7,14 +7,15 @@ void main() {
   test('no face, multiple faces, tiny face and invalid width are blocked', () {
     expect(faceProblem(0, 0), isNotNull);
     expect(faceProblem(2, 350), isNotNull);
-    expect(faceProblem(1, 149.9), isNotNull);
+    expect(faceProblem(1, 119.9), isNotNull);
     expect(faceProblem(1, double.nan), isNotNull);
-    expect(faceProblem(1, 150), isNull);
+    expect(faceProblem(1, 120), isNull);
   });
   test('dark and washed-out frames require recapture', () {
-    for (final v in [0.0, 44.99, 225.01, 255.0, double.nan]) {
+    for (final v in [0.0, 34.99, 225.01, 255.0, double.nan]) {
       expect(goodLight(v), isFalse);
     }
+    expect(goodLight(40), isTrue);
     expect(goodLight(120), isTrue);
   });
   test('static neutral frame cannot satisfy either movement prompt', () {

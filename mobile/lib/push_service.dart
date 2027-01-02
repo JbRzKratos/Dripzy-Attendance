@@ -31,6 +31,21 @@ Future<String?> initDripzyPush({
       );
       await _localNotifs.initialize(settings: settings);
 
+      // Explicitly create the high-priority heads-up channel BEFORE the first
+      // background/killed-app FCM notification arrives on Android 8+.
+      final androidPlugin = _localNotifs
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await androidPlugin?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          kDripzyChannelId,
+          'DRIPZY Alerts',
+          description: 'Shift, leave, attendance, and payslip notifications',
+          importance: Importance.high,
+        ),
+      );
+
       await FirebaseMessaging.instance.requestPermission(
         alert: true,
         badge: true,

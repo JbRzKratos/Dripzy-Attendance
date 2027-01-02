@@ -24,11 +24,11 @@ bool meetsChallenge(String challenge, double? smile, double? yaw) =>
 
 String? faceProblem(int count, double width) {
   if (count != 1) return 'Show exactly one face.';
-  if (!width.isFinite || width < 150) return 'Move closer to the camera.';
+  if (!width.isFinite || width < 120) return 'Move closer to the camera.';
   return null;
 }
 
-bool goodLight(double light) => light >= 45 && light <= 225;
+bool goodLight(double light) => light >= 35 && light <= 225;
 bool isNeutral(double? yaw, double? smile) =>
     yaw != null && smile != null && yaw.abs() <= 12 && smile <= .45;
 
@@ -136,7 +136,8 @@ class _SelfieState extends State<Selfie> {
               : 'Turn your head slightly more (${(face.headEulerAngleY ?? 0).abs().round()}° detected, need >13°) and tap again.';
         }
         var bytes = img.encodeJpg(picture, quality: 86);
-        if (bytes.length > 280000) bytes = img.encodeJpg(picture, quality: 72);
+        if (bytes.length > 260000) bytes = img.encodeJpg(picture, quality: 72);
+        if (bytes.length > 260000) bytes = img.encodeJpg(picture, quality: 58);
         if (mounted) Navigator.pop(context, base64Encode(bytes));
       }
     } catch (e) {

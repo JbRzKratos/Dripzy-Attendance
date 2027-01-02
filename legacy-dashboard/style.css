@@ -1001,7 +1001,7 @@ table {
 
 th,
 td {
-  padding: 12px 13px;
+  padding: 11px 10px;
   border-bottom: 1px solid #f0e9dc;
 }
 
@@ -1027,13 +1027,14 @@ th {
 }
 
 td button {
-  font-size: 12px;
-  min-height: 30px;
-  padding: 5px 10px;
+  font-size: 11.5px;
+  min-height: 29px;
+  padding: 4px 8px;
 }
 
 td .inline {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  gap: 5px;
 }
 
 .staff-cell {

@@ -261,7 +261,11 @@ Deno.serve(async (req) => {
     } else if (op === "decide") {
       void notifyPush(["staff"], "DRIPZY · Request Updated", `Your request was ${String(p.status ?? "updated").toLowerCase()}.`);
     } else if (op === "approve") {
-      void notifyPush(["staff"], "DRIPZY · Payslip Ready", "Your salary payslip has been approved and is ready to download.");
+      void notifyPush(
+        ["staff"],
+        "DRIPZY · Payslip Ready!",
+        "Your monthly payslip is approved. Open Salary in the Dripzy Staff app to view & download PDF.",
+      );
     } else if (op === "paid") {
       void notifyPush(["staff"], "DRIPZY · Salary Paid", "Your salary payment has been confirmed.");
     }
@@ -269,7 +273,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     const message = String(e?.message ?? "");
     const safe =
-      /^(Complete shift rules|No open scheduled|Shift changed|Keep at least one shift|Reassign staff before deleting|Shift is assigned on the roster|Cannot delete employee with attendance|Salary entry not found|Cannot delete salary affecting|Request unavailable|Only pending requests|Cannot delete disbursed advance|Only pending requests or unlocked|Advance not found|Only draft payroll cycles|Policy not found|Policy is used by a payroll cycle|Manager not found|Complete branch name|Complete roster|Missing policy|Manual review|Select a complete cycle|Payroll locked|Review statutory|Resolve existing|Missing or split|No employees|Unsupported or inconsistent|Invalid date|No assigned day|Outside employment|Stage locked|No correction found|No time off scheduled|Document not found|Invalid push token)/.test(
+      /^(Complete shift rules|No open scheduled|Shift changed|Keep at least one shift|Reassign staff before deleting|Shift is assigned on the roster|Cannot delete employee with attendance|Salary entry not found|Cannot delete salary affecting|Request unavailable|Only pending requests|Cannot delete disbursed advance|Only pending requests or unlocked|Advance not found|Only draft payroll cycles|Policy not found|Policy is used by a payroll cycle|Manager not found|Complete branch name|Complete roster|Missing policy|Manual review|Select a complete cycle|Payroll locked|Review statutory|Resolve existing|Missing or split|No employees|Unsupported or inconsistent|Invalid date|No assigned day|Outside employment|Stage locked|No correction found|No time off scheduled|Document not found|Invalid push token|Save your simple payroll|Enter a short reason|Only draft payslips|Payslip not found|Amounts cannot be negative|Advance deduction exceeds|Net salary cannot be negative|Approve cycles in order|Recalculate advances)/.test(
         message,
       );
     return reply({

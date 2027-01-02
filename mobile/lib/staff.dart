@@ -81,7 +81,7 @@ void main() => runApp(
 
 const blocked =
     'Please connect to the authorized DRIPZY Wi-Fi network to access the staff application.';
-const int kStaffBuild = 7;
+const int kStaffBuild = 8;
 const String _kDeviceKey = 'dripzy_staff_device';
 const String _kTokenKey = 'dripzy_staff_token';
 const String _kCodeKey = 'dripzy_staff_code';
@@ -493,9 +493,10 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     final endStr = (p['end'] ?? startStr).toString();
     final startDt = DateTime.tryParse(startStr);
     final endDt = DateTime.tryParse(endStr);
-    final cycleDays = startDt != null && endDt != null
-        ? endDt.difference(startDt).inDays + 1
-        : null;
+    final cycleDays = (details['days'] as num?)?.toInt() ??
+        (startDt != null && endDt != null
+            ? endDt.difference(startDt).inDays + 1
+            : null);
     final empDays = (db['days'] as List)
         .where(
           (d) =>
@@ -503,6 +504,11 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
               d['day'].toString().compareTo(endStr) <= 0,
         )
         .toList();
+    final savedLeave =
+        details['paid'] != null || details['unpaid'] != null
+        ? ((details['paid'] as num?)?.toInt() ?? 0) +
+              ((details['unpaid'] as num?)?.toInt() ?? 0)
+        : null;
     final outstandingAdv = (db['advances'] as List).fold<num>(
       0,
       (sum, a) => sum + ((a['outstanding'] as num?) ?? 0),
@@ -511,9 +517,10 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       OfficialPayslipData(
         employeeName: e['name'].toString(),
         code: e['code'].toString(),
-        position: (e['position'] ?? 'Staff').toString(),
+        position: (details['position'] ?? e['position'] ?? 'Staff').toString(),
         joined: (e['joined'] ?? '').toString(),
-        basis: (e['salary']?['basis'] ?? 'Monthly').toString(),
+        basis: (details['basis'] ?? e['salary']?['basis'] ?? 'Monthly')
+            .toString(),
         branch: (branch['name'] ?? 'Dripzy_Kitchen').toString(),
         address: (branch['address'] ?? 'Tiruvallur, Tamil Nadu, India')
             .toString(),
@@ -521,30 +528,41 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
         periodEnd: endStr,
         stage: (p['stage'] ?? 'Draft').toString(),
         cycleDays: cycleDays,
-        scheduled: empDays.isEmpty
-            ? null
-            : empDays.where((d) => d['off_kind'] == null).length,
-        present: empDays.isEmpty
-            ? null
-            : empDays
-                .where(
-                  (d) => RegExp(r'Present|Late|Early|Manual')
-                      .hasMatch(d['status'].toString()),
-                )
-                .length,
-        weekOff: empDays.isEmpty
-            ? null
-            : empDays.where((d) => d['off_kind'] == 'Week off').length,
-        leave: empDays.isEmpty
-            ? null
-            : empDays
-                .where((d) => d['status'].toString().contains('leave'))
-                .length,
-        absent: empDays.isEmpty
-            ? null
-            : empDays
-                .where((d) => d['status'].toString().contains('bsen'))
-                .length,
+        scheduled:
+            (details['scheduled'] as num?)?.toInt() ??
+            (empDays.isEmpty
+                ? null
+                : empDays.where((d) => d['off_kind'] == null).length),
+        present:
+            (details['present'] as num?)?.toInt() ??
+            (empDays.isEmpty
+                ? null
+                : empDays
+                      .where(
+                        (d) => RegExp(
+                          r'Present|Late|Early|Manual',
+                        ).hasMatch(d['status'].toString()),
+                      )
+                      .length),
+        weekOff:
+            (details['offs'] as num?)?.toInt() ??
+            (empDays.isEmpty
+                ? null
+                : empDays.where((d) => d['off_kind'] == 'Week off').length),
+        leave:
+            savedLeave ??
+            (empDays.isEmpty
+                ? null
+                : empDays
+                      .where((d) => d['status'].toString().contains('leave'))
+                      .length),
+        absent:
+            (details['absent'] as num?)?.toInt() ??
+            (empDays.isEmpty
+                ? null
+                : empDays
+                      .where((d) => d['status'].toString().contains('bsen'))
+                      .length),
         contract: (details['contract'] as num?) ??
             (details['gross'] as num?) ??
             0,
@@ -1101,6 +1119,12 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
                   ],
                 ),
                 const SizedBox(height: 8),
+                if (p['details']['position'] != null)
+                  Text(
+                    "Role: ${p['details']['position']}  ·  Week off: ${p['details']['offs'] ?? 0}  ·  Unpaid leave: ${p['details']['unpaid'] ?? 0}  ·  Absent: ${p['details']['absent'] ?? 0}",
+                    style: const TextStyle(fontSize: 12, color: kMuted),
+                  ),
+                const SizedBox(height: 4),
                 Text(
                   "Base ${money(p['details']['gross'])} · Ded ${money(p['details']['deduction'])} · Advance ${money(p['details']['advance'])}",
                   style: const TextStyle(fontSize: 12.5, color: kMuted),

@@ -6,4 +6,11 @@
 -keep class com.google.android.odml.** { *; }
 -dontwarn com.google.mlkit.**
 -dontwarn com.google.android.gms.**
+
+# Keep Firebase Messaging & Local Notifications classes in release R8 builds
+-keep class com.google.firebase.** { *; }
+-keep class com.dexterous.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn com.dexterous.**
+
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
