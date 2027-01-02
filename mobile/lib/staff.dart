@@ -17,6 +17,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'gateway_discovery.dart';
 import 'payslip_pdf.dart';
 import 'push_service.dart';
 import 'selfie.dart';
@@ -81,10 +82,11 @@ void main() => runApp(
 
 const blocked =
     'Please connect to the authorized DRIPZY Wi-Fi network to access the staff application.';
-const int kStaffBuild = 8;
+const int kStaffBuild = 9;
 const String _kDeviceKey = 'dripzy_staff_device';
 const String _kTokenKey = 'dripzy_staff_token';
 const String _kCodeKey = 'dripzy_staff_code';
+const String _kGatewayUrlKey = 'dripzy_staff_gateway_url';
 const String _kSeenNoticeKey = 'dripzy_staff_last_notice';
 const String kUpdateCheckUrl = String.fromEnvironment(
   'UPDATE_CHECK_URL',
@@ -231,12 +233,16 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
       if (savedCode != null && savedCode.isNotEmpty && mounted) {
         code.text = savedCode;
       }
+      final savedUrl = await _storage.read(key: _kGatewayUrlKey);
+      if (savedUrl != null && savedUrl.startsWith('https://') && mounted) {
+        endpoint.text = savedUrl;
+      }
       final savedToken = await _storage.read(key: _kTokenKey);
       if (savedToken != null && savedToken.isNotEmpty) {
         token = savedToken;
         if (await Permission.locationWhenInUse.isGranted && await network()) {
-          final ping = await send('ping');
-          if (ping['wifi'] == wifi.text && mounted) {
+          final okUrl = await _resolveGateway();
+          if (okUrl != null && mounted) {
             setState(() => verified = true);
             await refresh();
           }
@@ -375,25 +381,77 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
     return _client!;
   }
 
-  Future<Json> send(String op, [Json p = const {}]) async {
+  Future<bool> _probeUrl(String url) async {
+    try {
+      final client = await _httpClient();
+      final res = await client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'op': 'ping', 'device': device}),
+          )
+          .timeout(const Duration(milliseconds: 900));
+      if (res.statusCode != 200) return false;
+      final body = jsonDecode(res.body) as Json;
+      return body['wifi'] == wifi.text;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Auto-discovers the cafe PC gateway across Ethernet <-> Wi-Fi or DHCP changes
+  /// while keeping strict private CA certificate pinning (assets/cafe_ca.crt).
+  Future<String?> _resolveGateway() async {
+    final savedUrl = await _storage.read(key: _kGatewayUrlKey);
+    final wifiIp = await NetworkInfo().getWifiIP();
+    final found = await discoverGatewayUrl(
+      cachedUrl: savedUrl,
+      defaultUrl: endpoint.text.trim().isNotEmpty
+          ? endpoint.text.trim()
+          : const String.fromEnvironment('GATEWAY_URL'),
+      wifiIp: wifiIp,
+      probe: _probeUrl,
+    );
+    if (found != null) {
+      endpoint.text = found;
+      try {
+        await _storage.write(key: _kGatewayUrlKey, value: found);
+      } catch (_) {}
+    }
+    return found;
+  }
+
+  Future<Json> send(String op, [Json p = const {}, bool retried = false]) async {
     final version = epoch;
     if (!await network()) {
       lock();
       throw blocked;
     }
     final client = await _httpClient();
-    final r = await client
-        .post(
-          Uri.parse(endpoint.text.trim()),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'op': op,
-            'p': p,
-            'device': device,
-            'token': token,
-          }),
-        )
-        .timeout(Duration(seconds: op == 'punch' ? 25 : 6));
+    http.Response r;
+    try {
+      r = await client
+          .post(
+            Uri.parse(endpoint.text.trim()),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'op': op,
+              'p': p,
+              'device': device,
+              'token': token,
+            }),
+          )
+          .timeout(Duration(seconds: op == 'punch' ? 25 : 6));
+    } catch (e) {
+      // If cafe PC switched Ethernet <-> Wi-Fi mid-shift, auto-rediscover once.
+      if (!retried && op != 'ping') {
+        final nextUrl = await _resolveGateway();
+        if (nextUrl != null && mounted && version == epoch) {
+          return send(op, p, true);
+        }
+      }
+      rethrow;
+    }
     if (version != epoch || !await network()) {
       lock();
       throw blocked;
@@ -1271,8 +1329,11 @@ class _StaffState extends State<Staff> with WidgetsBindingObserver {
                 throw 'Location permission is required to check the Wi-Fi name.';
               }
               await Permission.notification.request();
-              final r = await send('ping');
-              if (r['wifi'] != wifi.text) throw blocked;
+              if (!await network()) throw blocked;
+              final foundUrl = await _resolveGateway();
+              if (foundUrl == null) {
+                throw 'Could not find the DRIPZY Cafe Gateway on this Wi-Fi. Make sure the cafe PC is turned on and connected to the same DRIPZY router.';
+              }
               verified = true;
               if (token.isNotEmpty) {
                 try {

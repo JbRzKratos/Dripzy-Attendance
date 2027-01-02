@@ -45,7 +45,15 @@ android {
     }
     // Distribution keys are provisioned independently from development builds.
     val releasePath = System.getenv("DRIPZY_KEYSTORE")
-    if (releasePath != null) {
+    val isReleaseTask = gradle.startParameter.taskNames.any {
+        it.contains("Release", ignoreCase = true)
+    }
+    if (isReleaseTask && (releasePath.isNullOrBlank() || !file(releasePath).exists())) {
+        throw GradleException(
+            "Missing DRIPZY_KEYSTORE for release build. Run scripts/release-apk.ps1 so the APK is signed with dripzy-release.jks and updates in-place without 'App not installed'."
+        )
+    }
+    if (!releasePath.isNullOrBlank()) {
         signingConfigs.create("distribution") {
             storeFile = file(releasePath)
             storePassword = System.getenv("DRIPZY_STORE_PASSWORD")

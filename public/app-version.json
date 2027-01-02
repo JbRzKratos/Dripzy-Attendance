@@ -1,9 +1,9 @@
 {
   "staff": {
-    "version": "1.0.7",
-    "build": 8,
-    "downloadUrl": "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Staff-1.0.7.apk",
-    "notes": "Simple cafe payroll payslips (role, paid week off, unpaid leave, manual edits synced identically on PDF), cafe lighting selfie tuning, killed-app high-priority FCM push channel & R8 keep rules."
+    "version": "1.0.8",
+    "build": 9,
+    "downloadUrl": "https://pub-f1f9e68cbe124b6b998cb9cb7bb8251f.r2.dev/Dripzy-Staff-1.0.8.apk",
+    "notes": "Automatic cafe gateway discovery (works on Ethernet, Wi-Fi, and after router IP changes with strict TLS pinning) and automatic mid-shift reconnection."
   },
   "owner": {
     "version": "1.0.5",
